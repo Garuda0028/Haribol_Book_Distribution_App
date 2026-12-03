@@ -18,6 +18,38 @@ from book_sales.db import SCHEMA
 
 
 class IntegrationTests(unittest.TestCase):
+    def test_list_sales_orders_newest_submissions_first_and_preserves_line_order(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        connection.executescript(SCHEMA)
+        connection.executemany(
+            """
+            INSERT INTO sales
+                (row_key, form_timestamp, seller_name, sale_date, book_name,
+                 source_file, imported_at)
+            VALUES(?, ?, 'Devotee', '2026-11-14', ?, ?, '2026-11-15T00:00:00Z')
+            """,
+            [
+                ("line-1", "2026-11-15 02:41:47", "Book first", "sheet"),
+                ("line-2", "2026-11-15 02:41:47", "Book second", "sheet"),
+                ("line-3", "2026-11-15 02:41:47", "Book third", "sheet"),
+                ("later", "2026-11-15 03:00:00", "Later submission", "sheet"),
+            ],
+        )
+
+        def read_query(sql, params=()):
+            return pd.read_sql_query(sql, connection, params=params)
+
+        try:
+            with patch.object(analytics, "query_df", side_effect=read_query):
+                sales = analytics.list_sales()
+            self.assertEqual(
+                sales["book_name"].tolist(),
+                ["Later submission", "Book first", "Book second", "Book third"],
+            )
+        finally:
+            connection.close()
+
     def test_distribution_catalogue_groups_languages_by_title(self):
         parsed = integrations.parse_distribution_catalogue_csv(
             b"Book Category,Book,Language,Price,Points\n"

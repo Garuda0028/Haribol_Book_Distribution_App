@@ -31,6 +31,8 @@ python scripts/release.py breaking "Describe the breaking change"
 
 Use `feature` for a minor-version increment, `fix` for a patch increment, and `breaking` for a major increment. Restart the app after recording a release to display the new version.
 
+When a pull request is merged into `main`, the changelog workflow opens a follow-up pull request dating the new `- ` entries it added under `[Unreleased]`, using the merge date in Asia/Kolkata. PRs without new entries are skipped; existing entries and release versions are not changed. The follow-up PR must be reviewed and merged separately, and concurrent merges may require conflict resolution. If entries cannot be matched uniquely or GitHub provides an incomplete diff, the workflow fails for manual review instead of guessing. The repository's Actions settings must allow GitHub Actions to create pull requests, and its workflow token needs contents and pull-request write permissions. Pull requests created with `GITHUB_TOKEN` do not automatically trigger most other Actions workflows.
+
 ## What is configurable?
 
 - Read-only book catalogue and language variants synced from the Google Sheet.

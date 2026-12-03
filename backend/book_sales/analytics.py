@@ -262,7 +262,7 @@ def list_sales():
                COALESCE(reported_points_total, points * quantity) AS total_points, unit_price,
                COALESCE(amount_collected, unit_price * quantity) AS amount_collected,
                shastra_daan, remarks, source_file, imported_at
-        FROM sales ORDER BY sale_date DESC, id DESC
+        FROM sales ORDER BY sale_date DESC, form_timestamp DESC, id ASC
     """)
 
 def list_imports():

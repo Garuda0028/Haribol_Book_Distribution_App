@@ -838,7 +838,7 @@ def _render_app():
 
 
     def _sales_display_frame(frame):
-        return frame.rename(
+        return frame.drop(columns=["id"]).rename(
             columns={
                 "form_timestamp": "Submitted at",
                 "external_submission_id": "Submission ID",

@@ -1,0 +1,79 @@
+name: Date merged changelog entries
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: changelog-merge-date-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  date-entries:
+    if: >-
+      github.event.pull_request.merged == true &&
+      !startsWith(github.event.pull_request.head.ref, 'changelog/merge-date-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Fetch merged pull request head
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+
+      - name: Prepare dated entries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_MERGED_AT: ${{ github.event.pull_request.merged_at }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python scripts/date_merged_changelog.py
+
+      - name: Open follow-up pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if git diff --quiet -- CHANGELOG.md; then
+            echo "No changelog update needed."
+            exit 0
+          fi
+          branch="changelog/merge-date-${PR_NUMBER}"
+          remote_refs=$(git ls-remote --heads origin "refs/heads/${branch}")
+          if [ -n "$remote_refs" ]; then
+            git fetch --no-tags origin "refs/heads/${branch}"
+            if ! git diff --quiet FETCH_HEAD -- CHANGELOG.md; then
+              echo "Existing follow-up branch has different changes; resolve it manually."
+              exit 1
+            fi
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git switch -c "$branch"
+            git add CHANGELOG.md
+            git commit -m "Date changelog entries for PR #${PR_NUMBER}" \
+              -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+            git push origin "$branch"
+          fi
+          existing_pr=$(gh pr list --base main --head "$branch" --state open \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$existing_pr" ]; then
+            echo "Follow-up pull request #${existing_pr} already exists."
+            exit 0
+          fi
+          gh pr create --base main --head "$branch" \
+            --title "Date changelog entries for PR #${PR_NUMBER}" \
+            --body "Dates entries from #${PR_NUMBER} using its merge date in Asia/Kolkata."

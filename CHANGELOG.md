@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Remove spreadsheet-synced response and submission rows that are no longer present in their source tabs
+- Hide internal sales row IDs and preserve submitted order for book lines
 - Make dashboard charts larger, labeled, and stationary, using bars for daily values
 
 ## [1.12.0] - 2026-11-24

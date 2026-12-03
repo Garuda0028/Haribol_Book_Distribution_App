@@ -650,7 +650,7 @@ def _pricing_catalogues(connection):
     )
 
 
-def import_distribution_responses(records, connection=None):
+def import_distribution_responses(records, connection=None, remove_missing=False):
     settings = get_settings()
     try:
         fallback_points = float(settings.get("fallback_points", "1"))
@@ -667,6 +667,7 @@ def import_distribution_responses(records, connection=None):
     added = updated = duplicates = invalid = 0
     issues = []
     submission_occurrences = {}
+    current_row_keys = set()
     imported_at = now_iso()
 
     with _connection_scope(connection) as con:
@@ -730,6 +731,7 @@ def import_distribution_responses(records, connection=None):
             submission_occurrences[submission_id] = occurrence
             key_source = f"{submission_id}|{occurrence}"
             row_key = hashlib.sha256(key_source.encode("utf-8")).hexdigest()
+            current_row_keys.add(row_key)
             catalogue_points, catalogue_price = variant_pricing.get(
                 (book.casefold(), language.casefold()),
                 pricing.get(book.casefold(), (fallback_points, 0.0)),
@@ -829,10 +831,37 @@ def import_distribution_responses(records, connection=None):
                 else:
                     duplicates += 1
 
-        if added or updated or invalid:
+        deleted = 0
+        if remove_missing:
+            con.execute(
+                "CREATE TEMP TABLE IF NOT EXISTS _current_response_sync_keys "
+                "(row_key TEXT PRIMARY KEY)"
+            )
+            con.execute("DELETE FROM _current_response_sync_keys")
+            con.executemany(
+                "INSERT INTO _current_response_sync_keys(row_key) VALUES(?)",
+                ((row_key,) for row_key in current_row_keys),
+            )
+            cursor = con.execute(
+                """
+                DELETE FROM sales
+                WHERE source_file=?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM _current_response_sync_keys current
+                      WHERE current.row_key=sales.row_key
+                  )
+                """,
+                (WEBSITE_SOURCE,),
+            )
+            con.execute("DROP TABLE _current_response_sync_keys")
+            deleted = cursor.rowcount
+
+        if added or updated or deleted or invalid:
             notes = list(issues)
             if updated:
                 notes.append(f"{updated} existing response row(s) updated.")
+            if deleted:
+                notes.append(f"{deleted} missing response row(s) removed.")
             con.execute(
                 """
                 INSERT INTO import_runs
@@ -855,14 +884,16 @@ def import_distribution_responses(records, connection=None):
         "added": added,
         "updated": updated,
         "duplicates": duplicates,
+        "deleted": deleted,
         "invalid": invalid,
         "issues": issues,
     }
 
 
-def import_distribution_submissions(records, connection=None):
+def import_distribution_submissions(records, connection=None, remove_missing=False):
     added = updated = unchanged = invalid = 0
     issues = []
+    current_submission_ids = set()
     imported_at = now_iso()
     with _connection_scope(connection) as con:
         for row_number, record in enumerate(records, start=2):
@@ -914,6 +945,7 @@ def import_distribution_submissions(records, connection=None):
                     )
                 continue
 
+            current_submission_ids.add(submission_id)
             source_values = (
                 submitted_at,
                 seller,
@@ -960,11 +992,35 @@ def import_distribution_submissions(records, connection=None):
             else:
                 unchanged += 1
 
+        deleted = 0
+        if remove_missing:
+            con.execute(
+                "CREATE TEMP TABLE IF NOT EXISTS _current_submission_sync_ids "
+                "(submission_id TEXT PRIMARY KEY)"
+            )
+            con.execute("DELETE FROM _current_submission_sync_ids")
+            con.executemany(
+                "INSERT INTO _current_submission_sync_ids(submission_id) VALUES(?)",
+                ((submission_id,) for submission_id in current_submission_ids),
+            )
+            cursor = con.execute(
+                """
+                DELETE FROM website_submissions
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM _current_submission_sync_ids current
+                    WHERE current.submission_id=website_submissions.submission_id
+                )
+                """
+            )
+            con.execute("DROP TABLE _current_submission_sync_ids")
+            deleted = cursor.rowcount
+
     return {
         "rows_seen": len(records),
         "added": added,
         "updated": updated,
         "unchanged": unchanged,
+        "deleted": deleted,
         "invalid": invalid,
         "issues": issues,
     }
@@ -1017,11 +1073,16 @@ def sync_distribution_responses(
             catalogue_rows,
             connection=con,
         )
-        result = import_distribution_responses(records, connection=con)
+        result = import_distribution_responses(
+            records,
+            connection=con,
+            remove_missing=True,
+        )
         _reject_invalid_sync_rows("response", result)
         summary_result = import_distribution_submissions(
             submissions,
             connection=con,
+            remove_missing=True,
         )
         _reject_invalid_sync_rows("submission summary", summary_result)
         _save_lists_snapshot(con, lists_values)
@@ -1040,6 +1101,7 @@ def sync_distribution_responses(
     result["submissions_added"] = summary_result["added"]
     result["submissions_updated"] = summary_result["updated"]
     result["submissions_unchanged"] = summary_result["unchanged"]
+    result["submissions_deleted"] = summary_result["deleted"]
     result["submissions_invalid"] = summary_result["invalid"]
     result["submission_issues"] = summary_result["issues"]
     return result

@@ -1231,11 +1231,14 @@ def _render_app():
                             _secure_action_feedback(
                                 f"Sync complete: {result['added']} added, "
                                 f"{result['updated']} updated, "
-                                f"{result['duplicates']} unchanged. Catalogue: "
+                                f"{result['duplicates']} unchanged, "
+                                f"{result['deleted']} missing response row(s) removed. "
+                                f"Catalogue: "
                                 f"{result['catalogue_added']} new title(s), "
                                 f"{result['catalogue_updated']} updated; summaries: "
                                 f"{result['submissions_added']} new, "
-                                f"{result['submissions_updated']} updated."
+                                f"{result['submissions_updated']} updated, "
+                                f"{result['submissions_deleted']} missing row(s) removed."
                                 + (
                                     f" {result['catalogue_file_warning']}"
                                     if result.get("catalogue_file_warning")

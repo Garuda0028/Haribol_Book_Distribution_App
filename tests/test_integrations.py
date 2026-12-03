@@ -885,6 +885,130 @@ class IntegrationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_response_sync_removes_missing_sheet_rows_but_keeps_manual_sales(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        connection.executescript(SCHEMA)
+        response = {
+            "submissionid": "stale-submission",
+            "submittedat": "2026-11-13T10:00:00Z",
+            "name": "Devotee",
+            "location": "Sarjapur",
+            "date": "2026-11-13",
+            "bookcategory": "Big Book",
+            "booksubcategory": "Small books",
+            "bookname": "Title",
+            "language": "Kannada",
+            "quantity": "1",
+            "price": "60",
+            "amount": "60",
+            "points": "3",
+            "pointstotal": "3",
+        }
+        summary = {
+            "submissionid": "stale-submission",
+            "submittedat": "2026-11-13T10:00:00Z",
+            "name": "Devotee",
+            "location": "Sarjapur",
+            "date": "2026-11-13",
+            "totalcopies": "1",
+            "totalpoints": "3",
+            "lakshmidue": "60",
+            "lakshmitransferred": "60",
+            "shastradaan": "0",
+        }
+        try:
+            with (
+                patch.object(integrations, "connect", return_value=connection),
+                patch.object(integrations, "get_settings", return_value={"fallback_points": "1"}),
+                patch.object(
+                    integrations,
+                    "get_book_pricing_catalogue",
+                    return_value={"title": (3.0, 60.0)},
+                ),
+                patch.object(
+                    integrations,
+                    "get_book_variant_pricing_catalogue",
+                    return_value={("title", "kannada"): (3.0, 60.0)},
+                ),
+                patch.object(integrations, "_write_catalogue_file"),
+                patch.object(integrations, "fetch_response_sheet", return_value=[]),
+                patch.object(
+                    integrations,
+                    "fetch_submission_sheet",
+                    return_value=[dict(summary, totalpoints="-1")],
+                ) as submission_fetch,
+                patch.object(
+                    integrations,
+                    "_fetch_distribution_catalogue",
+                    return_value=([], [["Book"]]),
+                ),
+            ):
+                integrations.import_distribution_responses([response])
+                integrations.import_distribution_submissions([summary])
+                connection.execute(
+                    """
+                    INSERT INTO sales
+                        (row_key, seller_name, sale_date, book_name, source_file, imported_at)
+                    VALUES('manual-row', 'Local seller', '2026-11-13', 'Local book',
+                           'manual.csv', '2026-11-13T10:00:00Z')
+                    """
+                )
+                connection.commit()
+
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "no spreadsheet data was applied",
+                ):
+                    integrations.sync_distribution_responses(
+                        "test-key",
+                        spreadsheet_config={
+                            "spreadsheet_id": "test-sheet",
+                            "lists_tab": "Lists",
+                            "responses_tab": "responses",
+                            "submissions_tab": "submissions",
+                        },
+                    )
+                self.assertEqual(
+                    connection.execute(
+                        "SELECT COUNT(*) FROM sales WHERE source_file=?",
+                        (integrations.WEBSITE_SOURCE,),
+                    ).fetchone()[0],
+                    1,
+                )
+                self.assertEqual(
+                    connection.execute("SELECT COUNT(*) FROM website_submissions").fetchone()[0],
+                    1,
+                )
+
+                submission_fetch.return_value = []
+                result = integrations.sync_distribution_responses(
+                    "test-key",
+                    spreadsheet_config={
+                        "spreadsheet_id": "test-sheet",
+                        "lists_tab": "Lists",
+                        "responses_tab": "responses",
+                        "submissions_tab": "submissions",
+                    },
+                )
+            self.assertEqual(result["deleted"], 1)
+            self.assertEqual(result["submissions_deleted"], 1)
+            self.assertEqual(
+                [
+                    tuple(row)
+                    for row in connection.execute(
+                        "SELECT row_key, source_file FROM sales"
+                    )
+                ],
+                [("manual-row", "manual.csv")],
+            )
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM website_submissions").fetchone()[0],
+                0,
+            )
+        finally:
+            connection.close()
+
     def test_submission_summary_import_is_idempotent_and_updates(self):
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row

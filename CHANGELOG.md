@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Remove spreadsheet-synced response and submission rows that are no longer present in their source tabs
 - Make dashboard charts larger, labeled, and stationary, using bars for daily values
 
 ## [1.12.0] - 2026-11-24

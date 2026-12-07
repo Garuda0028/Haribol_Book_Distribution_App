@@ -14,10 +14,12 @@ from streamlit.testing.v1 import AppTest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from book_sales.analytics import (
+    assess_seva_readiness,
     accumulated_points,
     export_csv,
     export_sales_csv,
     leaderboard,
+    recent_book_distribution,
 )
 from book_sales.settings import (
     _persistent_settings_from_secrets,
@@ -141,6 +143,59 @@ class AnalyticsTests(unittest.TestCase):
             self.assertNotIn("Devotee 11", result["seller"].tolist())
         finally:
             connection.close()
+
+    def test_recent_book_distribution_groups_case_variants_within_date_range(self):
+        connection = sqlite3.connect(":memory:")
+        connection.execute(
+            "CREATE TABLE sales (sale_date TEXT, book_name TEXT, language TEXT, quantity INTEGER)"
+        )
+        connection.executemany(
+            "INSERT INTO sales VALUES (?, ?, ?, ?)",
+            [
+                ("2026-12-01", "Title A", "English", 2),
+                ("2026-12-06", "title a", "english", 3),
+                ("2026-11-30", "Title A", "English", 100),
+                ("2026-12-05", "Title A", "Hindi", 1),
+            ],
+        )
+
+        try:
+            with patch(
+                "book_sales.analytics.query_df",
+                side_effect=lambda sql, params: pd.read_sql_query(
+                    sql, connection, params=params
+                ),
+            ):
+                result = recent_book_distribution("2026-12-01", "2026-12-07")
+
+            self.assertEqual(
+                result,
+                {("title a", "english"): 5, ("title a", "hindi"): 1},
+            )
+        finally:
+            connection.close()
+
+    def test_seva_readiness_uses_copy_and_days_of_availability_thresholds(self):
+        self.assertEqual(
+            assess_seva_readiness(10, 0),
+            ("Extremely critical", None),
+        )
+        self.assertEqual(
+            assess_seva_readiness(20, 30),
+            ("Slightly critical", 20.0),
+        )
+        self.assertEqual(
+            assess_seva_readiness(30, 0),
+            ("Warning", None),
+        )
+        self.assertEqual(
+            assess_seva_readiness(100, 450),
+            ("Warning", 6.666666666666667),
+        )
+        self.assertEqual(
+            assess_seva_readiness(100, 300),
+            (None, 10.0),
+        )
 
     def test_export_escapes_formula_text_but_preserves_numbers(self):
         frame = pd.DataFrame(
@@ -354,6 +409,8 @@ class DashboardChartTests(unittest.TestCase):
         with (
             patch("book_sales.db.initialize_database"),
             patch("book_sales.services.get_settings", return_value={"google_sheets_auto_sync": "0"}),
+            patch("book_sales.services.get_lists_snapshot", return_value=None),
+            patch("book_sales.services.list_book_variants", return_value=pd.DataFrame()),
             patch("book_sales.services.dashboard_summary", return_value=summary),
             patch("book_sales.services.leaderboard", return_value=pd.DataFrame()),
             patch("book_sales.services.accumulated_points", return_value=0),
@@ -376,6 +433,7 @@ class DashboardChartTests(unittest.TestCase):
         self.assertFalse(app.exception)
         headings = [element.value for element in app.markdown]
         for heading in (
+            "#### Seva readiness",
             "#### Copies distributed by date",
             "#### Collection received by date",
             "#### Shastra Daan by date",
@@ -409,6 +467,73 @@ class DashboardChartTests(unittest.TestCase):
         data = pyarrow.ipc.open_stream(charts[3].proto.datasets[0].data.data).read_all().to_pandas()
         self.assertEqual(data.iloc[0]["Book and language"], "Book A (English)")
         self.assertEqual(data.iloc[0]["Copies distributed"], 3)
+
+    def test_dashboard_surfaces_extremely_critical_seva_availability(self):
+        summary = {
+            "books_sold": 0, "points": 0, "revenue": 0, "shastra_daan": 0,
+            "sale_records": 0, "participating_devotees": 0, "overall_target": 0,
+            "overall_target_start_date": "", "overall_target_end_date": "",
+        }
+        image = (
+            Path(__file__).resolve().parents[1]
+            / "assets"
+            / "Srila_Prabhupada.jpeg"
+        ).read_bytes()
+        with (
+            patch("book_sales.db.initialize_database"),
+            patch(
+                "book_sales.services.get_settings",
+                return_value={"google_sheets_auto_sync": "0"},
+            ),
+            patch(
+                "book_sales.services.get_lists_snapshot",
+                return_value=pd.DataFrame([{"Book": "Title A"}]),
+            ),
+            patch(
+                "book_sales.services.list_book_variants",
+                return_value=pd.DataFrame([{"book_name": "Title A", "language": "English"}]),
+            ),
+            patch(
+                "book_sales.services.catalogue_inventory_snapshot",
+                return_value=(
+                    pd.DataFrame(
+                        [
+                            {
+                                "book_name": "Title A",
+                                "language": "English",
+                                "available_stock": 8,
+                            }
+                        ]
+                    ),
+                    [],
+                ),
+            ),
+            patch(
+                "book_sales.services.recent_book_distribution",
+                return_value={("title a", "english"): 0},
+            ),
+            patch("book_sales.services.dashboard_summary", return_value=summary),
+            patch("book_sales.services.leaderboard", return_value=pd.DataFrame()),
+            patch("book_sales.services.accumulated_points", return_value=0),
+            patch("book_sales.services.daily_summary", return_value=pd.DataFrame()),
+            patch("book_sales.services.book_performance", return_value=pd.DataFrame()),
+            patch(
+                "book_sales.services.distribution_report",
+                return_value={"period_start_date": "", "period_end_date": ""},
+            ),
+            patch(
+                "book_sales.report_image.render_distribution_report_jpeg",
+                return_value=image,
+            ),
+        ):
+            app = AppTest.from_file(
+                str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
+            ).run()
+
+        self.assertFalse(app.exception)
+        self.assertTrue(
+            any("extremely critical" in element.value.lower() for element in app.error)
+        )
 
 
 if __name__ == "__main__":

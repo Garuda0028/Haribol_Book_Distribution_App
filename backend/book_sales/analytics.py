@@ -1,3 +1,5 @@
+import math
+
 from .repository import query_df
 from .settings import get_settings
 
@@ -218,6 +220,53 @@ def leaderboard(include_all_active=False, sale_date=None, limit=None):
             axis=1
         )
     return df
+
+
+def recent_book_distribution(start_date, end_date):
+    rows = query_df(
+        """
+        SELECT book_name, language, SUM(quantity) AS copies
+        FROM sales
+        WHERE sale_date >= ? AND sale_date <= ?
+        GROUP BY book_name, language
+        """,
+        (start_date, end_date),
+    )
+    totals = {}
+    for row in rows.to_dict("records"):
+        key = (
+            str(row["book_name"] or "").strip().casefold(),
+            str(row["language"] or "").strip().casefold(),
+        )
+        totals[key] = totals.get(key, 0) + int(row["copies"])
+    return totals
+
+
+def assess_seva_readiness(available_stock, recent_copies, period_days=30):
+    if available_stock is None or not math.isfinite(float(available_stock)):
+        return None, None
+    available = float(available_stock)
+    recent = float(recent_copies)
+    if available < 0 or recent < 0 or not math.isfinite(recent):
+        raise ValueError("Seva availability values must be finite and non-negative.")
+    if isinstance(period_days, bool) or int(period_days) != period_days or period_days < 1:
+        raise ValueError("The distribution observation period must be a positive whole number.")
+
+    estimated_days_remaining = (
+        available * int(period_days) / recent if recent > 0 else None
+    )
+    if available <= 10:
+        status = "Extremely critical"
+    elif available <= 20:
+        status = "Slightly critical"
+    elif available <= 30 or (
+        estimated_days_remaining is not None and estimated_days_remaining <= 7
+    ):
+        status = "Warning"
+    else:
+        status = None
+    return status, estimated_days_remaining
+
 
 def daily_summary(start_date=None, end_date=None):
     return query_df(

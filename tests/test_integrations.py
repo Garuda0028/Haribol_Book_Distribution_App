@@ -331,6 +331,7 @@ class IntegrationTests(unittest.TestCase):
                 inventory, warnings = integrations.catalogue_inventory_snapshot(first, variants)
                 self.assertEqual(warnings, [])
                 self.assertEqual(inventory.iloc[0]["stock"], 10)
+                self.assertEqual(inventory.iloc[0]["available_stock"], 6)
                 self.assertEqual(inventory.iloc[0]["stock_value"], 2800)
                 self.assertEqual(inventory.iloc[0]["response_balance_books"], 10)
 
@@ -375,6 +376,10 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(
             catalogue.summarize_inventory_values(inventory["response_balance_books"]),
             (7.0, 1, 2),
+        )
+        self.assertEqual(
+            catalogue.summarize_inventory_values(inventory["available_stock"]),
+            (8.0, 2, 2),
         )
         self.assertEqual(snapshot.iloc[0]["Available Stock"], "6")
 

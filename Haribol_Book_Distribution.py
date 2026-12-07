@@ -303,6 +303,7 @@ def _render_app():
 
     from datetime import date, datetime, timedelta
 
+    import math
     import sqlite3
     import threading
     import altair as alt
@@ -319,6 +320,7 @@ def _render_app():
         catalogue_inventory_snapshot,
         dashboard_summary,
         accumulated_points,
+        assess_seva_readiness,
         create_backup_zip,
         export_sales_csv,
         get_persistent_settings,
@@ -331,6 +333,7 @@ def _render_app():
         list_seller_targets,
         list_sellers,
         list_website_submissions,
+        recent_book_distribution,
         daily_summary,
         export_csv,
         save_settings,
@@ -939,6 +942,131 @@ def _render_app():
         for column, (label, value, delta) in zip(st.columns(len(metrics)), metrics):
             column.metric(label, value, delta=delta)
 
+        st.markdown("#### Seva readiness")
+        lists_snapshot = get_lists_snapshot()
+        variants = list_book_variants(include_response_totals=True)
+        if lists_snapshot is None:
+            st.info("Sync the Lists tab to check book availability for seva.")
+        elif variants.empty:
+            st.info("No active book and language variants are available to assess.")
+        else:
+            inventory, availability_warnings = catalogue_inventory_snapshot(
+                lists_snapshot, variants
+            )
+            for warning in availability_warnings:
+                st.warning(warning)
+
+            today = date.today()
+            recent_start = (today - timedelta(days=29)).isoformat()
+            recent_distribution = recent_book_distribution(
+                recent_start, today.isoformat()
+            )
+            readiness_rows = []
+            unavailable_count = 0
+            severity_order = {
+                "Extremely critical": 0,
+                "Slightly critical": 1,
+                "Warning": 2,
+            }
+            for row in inventory.to_dict("records"):
+                available_stock = row["available_stock"]
+                if available_stock is None or not math.isfinite(float(available_stock)):
+                    unavailable_count += 1
+                    continue
+                key = (
+                    str(row["book_name"]).strip().casefold(),
+                    str(row["language"]).strip().casefold(),
+                )
+                status, days_remaining = assess_seva_readiness(
+                    available_stock,
+                    recent_distribution.get(key, 0),
+                )
+                if status is None:
+                    continue
+                readiness_rows.append(
+                    {
+                        "Book": row["book_name"],
+                        "Language": row["language"],
+                        "Available for seva": f"{float(available_stock):,.0f}",
+                        "Estimated days remaining": (
+                            f"{days_remaining:.1f}"
+                            if days_remaining is not None
+                            else "No recent distribution"
+                        ),
+                        "Seva readiness": status,
+                        "_severity_order": severity_order[status],
+                        "_days_remaining": (
+                            days_remaining
+                            if days_remaining is not None
+                            else float("inf")
+                        ),
+                    }
+                )
+
+            if unavailable_count:
+                st.warning(
+                    f"Available Stock is missing or invalid for {unavailable_count} "
+                    "active book and language variant(s); those cannot be assessed."
+                )
+            if readiness_rows:
+                readiness_rows.sort(
+                    key=lambda row: (
+                        row["_severity_order"],
+                        row["_days_remaining"],
+                        row["Book"].casefold(),
+                        row["Language"].casefold(),
+                    )
+                )
+                critical_count = sum(
+                    row["Seva readiness"] == "Extremely critical"
+                    for row in readiness_rows
+                )
+                slightly_critical_count = sum(
+                    row["Seva readiness"] == "Slightly critical"
+                    for row in readiness_rows
+                )
+                warning_count = sum(
+                    row["Seva readiness"] == "Warning"
+                    for row in readiness_rows
+                )
+                if critical_count:
+                    st.error(
+                        f"{critical_count} book and language variant(s) are extremely "
+                        "critical for continued distribution seva."
+                    )
+                if slightly_critical_count:
+                    st.warning(
+                        f"{slightly_critical_count} variant(s) need close attention "
+                        "for continued distribution seva."
+                    )
+                if warning_count:
+                    st.info(
+                        f"{warning_count} variant(s) are approaching the seva "
+                        "availability threshold."
+                    )
+                st.dataframe(
+                    [
+                        {
+                            key: value
+                            for key, value in row.items()
+                            if not key.startswith("_")
+                        }
+                        for row in readiness_rows
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            elif not unavailable_count:
+                st.success(
+                    "All tracked variants are above the 30-copy and 7-day "
+                    "availability thresholds."
+                )
+            st.caption(
+                "Availability uses Lists → Available Stock. Estimates use the last "
+                "30 days of recorded distribution; reminders appear at 30, 20, or "
+                "10 available copies, or when estimated availability is 7 days or less."
+            )
+
         target = summary["overall_target"]
         target_start_date = summary["overall_target_start_date"] or None
         target_end_date = summary["overall_target_end_date"] or None
@@ -1397,10 +1525,9 @@ def _render_app():
                     st.warning(warning)
                 st.markdown("#### Inventory snapshot")
                 inventory_metrics = (
-                    ("Starting stock (Lists)", "stock", "count"),
+                    ("Available for seva", "available_stock", "count"),
                     ("Stock value", "stock_value", "currency"),
                     ("Books distributed (responses)", "response_books_distributed", "count"),
-                    ("Balance books (calculated)", "response_balance_books", "count"),
                 )
                 missing_metric_values = []
                 for column, (label, field, value_type) in zip(
@@ -1429,10 +1556,9 @@ def _render_app():
                         "active Lists rows — " + ", ".join(missing_metric_values) + "."
                     )
                 st.caption(
-                    "Starting stock and stock valuation come from the Stock and Stock Value "
-                    "columns in Lists. Books distributed uses synced website responses "
-                    "matched by book name and language; calculated balance is starting "
-                    "stock minus those responses."
+                    "Available-for-seva quantities come directly from the Available Stock "
+                    "column in Lists. Synced website responses are used for recent "
+                    "distribution estimates, not subtracted from this current balance."
                 )
             st.markdown("#### Lists sheet")
             st.dataframe(

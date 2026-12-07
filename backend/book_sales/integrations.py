@@ -281,6 +281,7 @@ def catalogue_inventory_snapshot(snapshot, variants):
     ]
     for field, header, label in (
         ("stock", "stock", "Stock"),
+        ("available_stock", "availablestock", "Available Stock"),
         ("stock_value", "stockvalue", "Stock Value"),
     ):
         source_columns = columns.get(header, [])

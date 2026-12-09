@@ -2,15 +2,6 @@
 
 ## [Unreleased]
 
-- Add a color-coded seva-readiness table ordered by lowest availability, using Lists Available Stock and recent distribution rates
-- Remove spreadsheet-synced response and submission rows that are no longer present in their source tabs
-- Hide internal sales row IDs and preserve submitted order for book lines
-- Make dashboard charts larger, labeled, and stationary, using bars for daily values; include synced submission Shastra Daan totals
-
-## [1.12.0] - 2026-11-24
-
-- Restore catalogue inventory summary cards alongside the flexible Lists table
-- Display the synced Lists tab as a read-only table that follows renamed and added columns
 - Fix rupee symbol rendering in downloadable distribution reports across platforms
 
 ## [1.11.0] - 2026-11-22

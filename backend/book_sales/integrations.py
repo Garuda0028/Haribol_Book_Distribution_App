@@ -9,6 +9,8 @@ import urllib.request
 from contextlib import nullcontext
 from decimal import Decimal, InvalidOperation
 
+import pandas as pd
+
 from .catalogue import (
     _write_catalogue_file,
     get_book_pricing_catalogue,
@@ -23,7 +25,6 @@ from .settings import get_settings
 
 RESPONSES_RANGE = "A:N"
 SUBMISSIONS_RANGE = "A:J"
-LISTS_RANGE = "A:S"
 WEBSITE_SOURCE = "IBC Sarjapur web form"
 _GOOGLE_SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets"
 _LISTS_HEADERS = (
@@ -67,6 +68,7 @@ _LISTS_NUMERIC_FIELDS = (
 _HEADER_ALIASES = {
     "allottedboksamt": "allottedbooksamt",
 }
+_LISTS_REQUIRED_HEADERS = {"bookcategory", "book", "language", "price", "points"}
 
 
 def _normalize_header(value):
@@ -94,7 +96,7 @@ def _sheet_range(tab_key, columns, spreadsheet_config=None):
     ):
         raise ValueError(f"Configure a valid {tab_key.replace('_', ' ')} name.")
     quoted_tab = "'" + tab_name.replace("'", "''") + "'"
-    return f"{quoted_tab}!{columns}"
+    return f"{quoted_tab}!{columns}" if columns else quoted_tab
 
 
 def _connection_scope(connection):
@@ -111,11 +113,10 @@ def parse_distribution_catalogue_csv(content):
     if not reader.fieldnames:
         raise ValueError("The distribution catalogue CSV has no header row.")
     columns = {_canonical_header(name): name for name in reader.fieldnames}
-    required = {"bookcategory", "book", "language", "price", "points"}
-    if not required.issubset(columns):
+    if not _LISTS_REQUIRED_HEADERS.issubset(columns):
         raise ValueError(
             "The Lists tab must contain these columns: "
-            + ", ".join(_LISTS_HEADERS)
+            + "Book Category, Book, Language, Price, Points"
             + "."
         )
 
@@ -188,28 +189,132 @@ def _catalogue_records_csv(records):
         writer.writerow(
             [
                 record.get(_canonical_header(header), "")
+                if _canonical_header(header) in _LISTS_REQUIRED_HEADERS | {"subcategory"}
+                else ""
                 for header in _LISTS_HEADERS
             ]
         )
     return output.getvalue().encode("utf-8")
 
 
-def _fetch_distribution_catalogue_rows(
+def _fetch_distribution_catalogue(
     api_key=None,
     service_account_info=None,
     spreadsheet_config=None,
 ):
-    records = _fetch_sheet_records(
-        _sheet_range("lists_tab", LISTS_RANGE, spreadsheet_config),
-        {_canonical_header(header) for header in _LISTS_HEADERS},
+    values = _fetch_sheet_values(
+        _sheet_range("lists_tab", "", spreadsheet_config),
         "Lists",
         api_key,
         service_account_info,
         spreadsheet_config,
     )
-    return parse_distribution_catalogue_csv(
-        _catalogue_records_csv(records)
+    records = _sheet_records(values, _LISTS_REQUIRED_HEADERS, "Lists")
+    records = [
+        record for record in records
+        if any(str(value).strip() for value in record.values())
+    ]
+    return parse_distribution_catalogue_csv(_catalogue_records_csv(records)), values
+
+
+def _save_lists_snapshot(connection, values):
+    connection.execute(
+        "INSERT INTO lists_snapshot (id, sheet_values) VALUES (1, ?) "
+        "ON CONFLICT(id) DO UPDATE SET sheet_values=excluded.sheet_values",
+        (json.dumps(values, ensure_ascii=False),),
     )
+
+
+def get_lists_snapshot():
+    with connect() as con:
+        row = con.execute(
+            "SELECT sheet_values FROM lists_snapshot WHERE id=1"
+        ).fetchone()
+    if row is None:
+        return None
+    values = json.loads(row["sheet_values"])
+    width = max(len(row) for row in values)
+    headers = []
+    used = set()
+    for index in range(width):
+        name = str(values[0][index]).strip() if index < len(values[0]) else ""
+        base = name or f"Column {index + 1}"
+        name = base
+        suffix = 2
+        while name in used:
+            name = f"{base} ({suffix})"
+            suffix += 1
+        headers.append(name)
+        used.add(name)
+    rows = [
+        [
+            str(row[index]) if index < len(row) and row[index] is not None else ""
+            for index in range(width)
+        ]
+        for row in values[1:]
+    ]
+    snapshot = pd.DataFrame(rows, columns=headers)
+    snapshot.attrs["source_headers"] = [
+        values[0][index] if index < len(values[0]) else ""
+        for index in range(width)
+    ]
+    return snapshot
+
+
+def catalogue_inventory_snapshot(snapshot, variants):
+    """Combine the current Lists inventory with matched website response totals."""
+    inventory = variants.copy()
+    warnings = []
+    columns = {}
+    source_headers = snapshot.attrs.get("source_headers", snapshot.columns)
+    for column, source_header in zip(snapshot.columns, source_headers):
+        columns.setdefault(_canonical_header(source_header), []).append(column)
+
+    rows = {
+        (str(row[columns["book"][0]]).strip().lower(),
+         str(row[columns["language"][0]]).strip().lower()): row
+        for _, row in snapshot.iterrows()
+    }
+    keys = [
+        (str(row["book_name"]).strip().lower(), str(row["language"]).strip().lower())
+        for _, row in inventory.iterrows()
+    ]
+    for field, header, label in (
+        ("stock", "stock", "Stock"),
+        ("available_stock", "availablestock", "Available Stock"),
+        ("stock_value", "stockvalue", "Stock Value"),
+    ):
+        source_columns = columns.get(header, [])
+        if len(source_columns) > 1:
+            warnings.append(f"Multiple {label} columns found; its total is unavailable.")
+        values = []
+        invalid_count = 0
+        for key in keys:
+            row = rows.get(key)
+            raw = (
+                str(row[source_columns[0]]).strip()
+                if row is not None and len(source_columns) == 1
+                else ""
+            )
+            if not raw:
+                values.append(None)
+                continue
+            try:
+                number = Decimal(raw.replace(",", "").replace("₹", "").strip())
+            except InvalidOperation:
+                number = Decimal("NaN")
+            if not number.is_finite() or number < 0 or not math.isfinite(float(number)):
+                invalid_count += 1
+                values.append(None)
+            else:
+                values.append(float(number))
+        if invalid_count:
+            warnings.append(f"{label} has {invalid_count} invalid value(s), excluded from totals.")
+        inventory[field] = values
+    inventory["response_balance_books"] = (
+        inventory["stock"] - inventory["response_books_distributed"]
+    )
+    return inventory, warnings
 
 
 def sync_distribution_catalogue(
@@ -217,17 +322,26 @@ def sync_distribution_catalogue(
     service_account_info=None,
     spreadsheet_config=None,
 ):
-    rows = _fetch_distribution_catalogue_rows(
+    rows, values = _fetch_distribution_catalogue(
         api_key,
         service_account_info,
         spreadsheet_config,
     )
-    return merge_distribution_catalogue(rows)
+    with connect() as con:
+        result = merge_distribution_catalogue(rows, connection=con)
+        _save_lists_snapshot(con, values)
+    try:
+        _write_catalogue_file()
+    except OSError as exc:
+        result["catalogue_file_warning"] = (
+            "The database sync succeeded, but the local catalogue mirror "
+            f"could not be refreshed: {exc}"
+        )
+    return result
 
 
-def _fetch_sheet_records(
+def _fetch_sheet_values(
     sheet_range,
-    required_headers,
     sheet_label,
     api_key=None,
     service_account_info=None,
@@ -315,7 +429,12 @@ def _fetch_sheet_records(
         raise ValueError(
             f"The {sheet_label} sheet is empty or has no header row."
         )
+    if any(not isinstance(row, list) for row in values):
+        raise ValueError(f"The {sheet_label} sheet returned invalid rows.")
+    return values
 
+
+def _sheet_records(values, required_headers, sheet_label):
     headers = [_canonical_header(value) for value in values[0]]
     if not required_headers.issubset(headers):
         raise ValueError(
@@ -323,6 +442,8 @@ def _fetch_sheet_records(
             + ", ".join(sorted(required_headers - set(headers)))
         )
 
+    if any(headers.count(header) > 1 for header in required_headers):
+        raise ValueError(f"The {sheet_label} sheet has duplicate required columns.")
     records = []
     for row in values[1:]:
         record = {
@@ -332,6 +453,20 @@ def _fetch_sheet_records(
         }
         records.append(record)
     return records
+
+
+def _fetch_sheet_records(
+    sheet_range,
+    required_headers,
+    sheet_label,
+    api_key=None,
+    service_account_info=None,
+    spreadsheet_config=None,
+):
+    values = _fetch_sheet_values(
+        sheet_range, sheet_label, api_key, service_account_info, spreadsheet_config
+    )
+    return _sheet_records(values, required_headers, sheet_label)
 
 
 def fetch_response_sheet(
@@ -405,8 +540,8 @@ def test_google_sheets_connection(
         (
             "lists_tab",
             "Lists",
-            "A1:S1",
-            {_canonical_header(header) for header in _LISTS_HEADERS},
+            "1:1",
+            _LISTS_REQUIRED_HEADERS,
         ),
         (
             "responses_tab",
@@ -516,7 +651,7 @@ def _pricing_catalogues(connection):
     )
 
 
-def import_distribution_responses(records, connection=None):
+def import_distribution_responses(records, connection=None, remove_missing=False):
     settings = get_settings()
     try:
         fallback_points = float(settings.get("fallback_points", "1"))
@@ -533,6 +668,7 @@ def import_distribution_responses(records, connection=None):
     added = updated = duplicates = invalid = 0
     issues = []
     submission_occurrences = {}
+    current_row_keys = set()
     imported_at = now_iso()
 
     with _connection_scope(connection) as con:
@@ -596,6 +732,7 @@ def import_distribution_responses(records, connection=None):
             submission_occurrences[submission_id] = occurrence
             key_source = f"{submission_id}|{occurrence}"
             row_key = hashlib.sha256(key_source.encode("utf-8")).hexdigest()
+            current_row_keys.add(row_key)
             catalogue_points, catalogue_price = variant_pricing.get(
                 (book.casefold(), language.casefold()),
                 pricing.get(book.casefold(), (fallback_points, 0.0)),
@@ -695,10 +832,37 @@ def import_distribution_responses(records, connection=None):
                 else:
                     duplicates += 1
 
-        if added or updated or invalid:
+        deleted = 0
+        if remove_missing:
+            con.execute(
+                "CREATE TEMP TABLE IF NOT EXISTS _current_response_sync_keys "
+                "(row_key TEXT PRIMARY KEY)"
+            )
+            con.execute("DELETE FROM _current_response_sync_keys")
+            con.executemany(
+                "INSERT INTO _current_response_sync_keys(row_key) VALUES(?)",
+                ((row_key,) for row_key in current_row_keys),
+            )
+            cursor = con.execute(
+                """
+                DELETE FROM sales
+                WHERE source_file=?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM _current_response_sync_keys current
+                      WHERE current.row_key=sales.row_key
+                  )
+                """,
+                (WEBSITE_SOURCE,),
+            )
+            con.execute("DROP TABLE _current_response_sync_keys")
+            deleted = cursor.rowcount
+
+        if added or updated or deleted or invalid:
             notes = list(issues)
             if updated:
                 notes.append(f"{updated} existing response row(s) updated.")
+            if deleted:
+                notes.append(f"{deleted} missing response row(s) removed.")
             con.execute(
                 """
                 INSERT INTO import_runs
@@ -721,14 +885,16 @@ def import_distribution_responses(records, connection=None):
         "added": added,
         "updated": updated,
         "duplicates": duplicates,
+        "deleted": deleted,
         "invalid": invalid,
         "issues": issues,
     }
 
 
-def import_distribution_submissions(records, connection=None):
+def import_distribution_submissions(records, connection=None, remove_missing=False):
     added = updated = unchanged = invalid = 0
     issues = []
+    current_submission_ids = set()
     imported_at = now_iso()
     with _connection_scope(connection) as con:
         for row_number, record in enumerate(records, start=2):
@@ -780,6 +946,7 @@ def import_distribution_submissions(records, connection=None):
                     )
                 continue
 
+            current_submission_ids.add(submission_id)
             source_values = (
                 submitted_at,
                 seller,
@@ -826,11 +993,35 @@ def import_distribution_submissions(records, connection=None):
             else:
                 unchanged += 1
 
+        deleted = 0
+        if remove_missing:
+            con.execute(
+                "CREATE TEMP TABLE IF NOT EXISTS _current_submission_sync_ids "
+                "(submission_id TEXT PRIMARY KEY)"
+            )
+            con.execute("DELETE FROM _current_submission_sync_ids")
+            con.executemany(
+                "INSERT INTO _current_submission_sync_ids(submission_id) VALUES(?)",
+                ((submission_id,) for submission_id in current_submission_ids),
+            )
+            cursor = con.execute(
+                """
+                DELETE FROM website_submissions
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM _current_submission_sync_ids current
+                    WHERE current.submission_id=website_submissions.submission_id
+                )
+                """
+            )
+            con.execute("DROP TABLE _current_submission_sync_ids")
+            deleted = cursor.rowcount
+
     return {
         "rows_seen": len(records),
         "added": added,
         "updated": updated,
         "unchanged": unchanged,
+        "deleted": deleted,
         "invalid": invalid,
         "issues": issues,
     }
@@ -874,7 +1065,7 @@ def sync_distribution_responses(
     submissions = fetch_submission_sheet(
         api_key, service_account_info, spreadsheet_config
     )
-    catalogue_rows = _fetch_distribution_catalogue_rows(
+    catalogue_rows, lists_values = _fetch_distribution_catalogue(
         api_key, service_account_info, spreadsheet_config
     )
 
@@ -883,13 +1074,19 @@ def sync_distribution_responses(
             catalogue_rows,
             connection=con,
         )
-        result = import_distribution_responses(records, connection=con)
+        result = import_distribution_responses(
+            records,
+            connection=con,
+            remove_missing=True,
+        )
         _reject_invalid_sync_rows("response", result)
         summary_result = import_distribution_submissions(
             submissions,
             connection=con,
+            remove_missing=True,
         )
         _reject_invalid_sync_rows("submission summary", summary_result)
+        _save_lists_snapshot(con, lists_values)
 
     try:
         _write_catalogue_file()
@@ -905,6 +1102,7 @@ def sync_distribution_responses(
     result["submissions_added"] = summary_result["added"]
     result["submissions_updated"] = summary_result["updated"]
     result["submissions_unchanged"] = summary_result["unchanged"]
+    result["submissions_deleted"] = summary_result["deleted"]
     result["submissions_invalid"] = summary_result["invalid"]
     result["submission_issues"] = summary_result["issues"]
     return result

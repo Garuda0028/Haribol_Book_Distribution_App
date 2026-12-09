@@ -13,8 +13,10 @@ from .settings import get_persistent_settings, get_settings, save_settings
 from .credentials import load_google_service_account
 from .importer import import_response_csv
 from .integrations import (
+    catalogue_inventory_snapshot,
     fetch_response_sheet,
     fetch_submission_sheet,
+    get_lists_snapshot,
     import_distribution_responses,
     import_distribution_submissions,
     list_website_submissions,
@@ -28,6 +30,7 @@ from .analytics import (
     dashboard_summary,
     daily_summary,
     distribution_report,
+    assess_seva_readiness,
     export_csv,
     export_sales_csv,
     leaderboard,

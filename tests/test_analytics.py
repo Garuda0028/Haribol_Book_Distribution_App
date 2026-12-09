@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from book_sales.analytics import (
     assess_seva_readiness,
     accumulated_points,
+    daily_summary,
     export_csv,
     export_sales_csv,
     leaderboard,
@@ -435,7 +436,7 @@ class DashboardChartTests(unittest.TestCase):
         for heading in (
             "#### Seva readiness",
             "#### Copies distributed by date",
-            "#### Collection received by date",
+            "#### Laxmi received till date",
             "#### Shastra Daan by date",
             "#### Top books by copies distributed",
         ):
@@ -468,7 +469,45 @@ class DashboardChartTests(unittest.TestCase):
         self.assertEqual(data.iloc[0]["Book and language"], "Book A (English)")
         self.assertEqual(data.iloc[0]["Copies distributed"], 3)
 
-    def test_dashboard_surfaces_extremely_critical_seva_availability(self):
+    def test_dashboard_daily_summary_combines_sales_and_submission_shastra_daan(self):
+        connection = sqlite3.connect(":memory:")
+        connection.executescript(
+            """
+            CREATE TABLE sales (
+                sale_date TEXT, quantity INTEGER, reported_points_total REAL,
+                points REAL, amount_collected REAL, unit_price REAL,
+                shastra_daan REAL
+            );
+            CREATE TABLE website_submissions (sale_date TEXT, shastra_daan REAL);
+            """
+        )
+        connection.executemany(
+            "INSERT INTO sales VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                ("2026-05-01", 2, None, 3, 10, 5, 1),
+                ("2026-05-03", 1, None, 2, 5, 5, 0),
+            ],
+        )
+        connection.executemany(
+            "INSERT INTO website_submissions VALUES (?, ?)",
+            [("2026-05-01", 4), ("2026-05-02", 7)],
+        )
+
+        def query_df(sql, params):
+            return pd.read_sql_query(sql, connection, params=params)
+
+        try:
+            with patch("book_sales.analytics.query_df", side_effect=query_df):
+                result = daily_summary("2026-05-01", "2026-05-02")
+
+            self.assertEqual(result["sale_date"].tolist(), ["2026-05-02", "2026-05-01"])
+            self.assertEqual(result["shastra_daan"].tolist(), [7, 5])
+            self.assertEqual(result["books_sold"].tolist(), [0, 2])
+            self.assertEqual(result["revenue"].tolist(), [0, 10])
+        finally:
+            connection.close()
+
+    def test_dashboard_shows_seva_readiness_sorted_by_available_stock(self):
         summary = {
             "books_sold": 0, "points": 0, "revenue": 0, "shastra_daan": 0,
             "sale_records": 0, "participating_devotees": 0, "overall_target": 0,
@@ -499,10 +538,20 @@ class DashboardChartTests(unittest.TestCase):
                     pd.DataFrame(
                         [
                             {
+                                "book_name": "Title C",
+                                "language": "English",
+                                "available_stock": 25,
+                            },
+                            {
+                                "book_name": "Title B",
+                                "language": "English",
+                                "available_stock": 18,
+                            },
+                            {
                                 "book_name": "Title A",
                                 "language": "English",
                                 "available_stock": 8,
-                            }
+                            },
                         ]
                     ),
                     [],
@@ -528,12 +577,16 @@ class DashboardChartTests(unittest.TestCase):
         ):
             app = AppTest.from_file(
                 str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
-            ).run()
+            ).run(timeout=10)
 
         self.assertFalse(app.exception)
-        self.assertTrue(
-            any("extremely critical" in element.value.lower() for element in app.error)
+        table = app.dataframe[0].value
+        self.assertEqual(table["Book"].tolist(), ["Title A", "Title B", "Title C"])
+        self.assertEqual(
+            table["Seva readiness"].tolist(),
+            ["Extremely critical", "Slightly critical", "Warning"],
         )
+        self.assertNotIn("Estimated days remaining", table.columns)
 
 
 if __name__ == "__main__":

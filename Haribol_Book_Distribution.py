@@ -307,6 +307,7 @@ def _render_app():
     import sqlite3
     import threading
     import altair as alt
+    import pandas as pd
     import streamlit as st
 
     from book_sales.config import (
@@ -945,33 +946,17 @@ def _render_app():
         st.markdown("#### Seva readiness")
         lists_snapshot = get_lists_snapshot()
         variants = list_book_variants(include_response_totals=True)
-        if lists_snapshot is None:
-            st.info("Sync the Lists tab to check book availability for seva.")
-        elif variants.empty:
-            st.info("No active book and language variants are available to assess.")
-        else:
-            inventory, availability_warnings = catalogue_inventory_snapshot(
-                lists_snapshot, variants
-            )
-            for warning in availability_warnings:
-                st.warning(warning)
-
+        readiness_rows = []
+        if lists_snapshot is not None and not variants.empty:
+            inventory, _ = catalogue_inventory_snapshot(lists_snapshot, variants)
             today = date.today()
             recent_start = (today - timedelta(days=29)).isoformat()
             recent_distribution = recent_book_distribution(
                 recent_start, today.isoformat()
             )
-            readiness_rows = []
-            unavailable_count = 0
-            severity_order = {
-                "Extremely critical": 0,
-                "Slightly critical": 1,
-                "Warning": 2,
-            }
             for row in inventory.to_dict("records"):
                 available_stock = row["available_stock"]
                 if available_stock is None or not math.isfinite(float(available_stock)):
-                    unavailable_count += 1
                     continue
                 key = (
                     str(row["book_name"]).strip().casefold(),
@@ -988,84 +973,38 @@ def _render_app():
                         "Book": row["book_name"],
                         "Language": row["language"],
                         "Available for seva": f"{float(available_stock):,.0f}",
-                        "Estimated days remaining": (
-                            f"{days_remaining:.1f}"
-                            if days_remaining is not None
-                            else "No recent distribution"
-                        ),
                         "Seva readiness": status,
-                        "_severity_order": severity_order[status],
-                        "_days_remaining": (
-                            days_remaining
-                            if days_remaining is not None
-                            else float("inf")
-                        ),
+                        "_available_stock": float(available_stock),
                     }
                 )
 
-            if unavailable_count:
-                st.warning(
-                    f"Available Stock is missing or invalid for {unavailable_count} "
-                    "active book and language variant(s); those cannot be assessed."
-                )
-            if readiness_rows:
-                readiness_rows.sort(
-                    key=lambda row: (
-                        row["_severity_order"],
-                        row["_days_remaining"],
-                        row["Book"].casefold(),
-                        row["Language"].casefold(),
-                    )
-                )
-                critical_count = sum(
-                    row["Seva readiness"] == "Extremely critical"
-                    for row in readiness_rows
-                )
-                slightly_critical_count = sum(
-                    row["Seva readiness"] == "Slightly critical"
-                    for row in readiness_rows
-                )
-                warning_count = sum(
-                    row["Seva readiness"] == "Warning"
-                    for row in readiness_rows
-                )
-                if critical_count:
-                    st.error(
-                        f"{critical_count} book and language variant(s) are extremely "
-                        "critical for continued distribution seva."
-                    )
-                if slightly_critical_count:
-                    st.warning(
-                        f"{slightly_critical_count} variant(s) need close attention "
-                        "for continued distribution seva."
-                    )
-                if warning_count:
-                    st.info(
-                        f"{warning_count} variant(s) are approaching the seva "
-                        "availability threshold."
-                    )
-                st.dataframe(
-                    [
-                        {
-                            key: value
-                            for key, value in row.items()
-                            if not key.startswith("_")
-                        }
-                        for row in readiness_rows
-                    ],
-                    use_container_width=True,
-                    hide_index=True,
-                )
-            elif not unavailable_count:
-                st.success(
-                    "All tracked variants are above the 30-copy and 7-day "
-                    "availability thresholds."
-                )
-            st.caption(
-                "Availability uses Lists → Available Stock. Estimates use the last "
-                "30 days of recorded distribution; reminders appear at 30, 20, or "
-                "10 available copies, or when estimated availability is 7 days or less."
+        readiness_rows.sort(
+            key=lambda row: (
+                row["_available_stock"],
+                row["Book"].casefold(),
+                row["Language"].casefold(),
             )
+        )
+        readiness_table = pd.DataFrame(
+            [
+                {key: value for key, value in row.items() if not key.startswith("_")}
+                for row in readiness_rows
+            ],
+            columns=("Book", "Language", "Available for seva", "Seva readiness"),
+        )
+        readiness_colors = {
+            "Extremely critical": "background-color: #FDE2E2; color: #8A1C1C; font-weight: bold",
+            "Slightly critical": "background-color: #FFE5C2; color: #804000; font-weight: bold",
+            "Warning": "background-color: #FFF3B0; color: #665000; font-weight: bold",
+        }
+        st.dataframe(
+            readiness_table.style.map(
+                lambda status: readiness_colors.get(status, ""),
+                subset=["Seva readiness"],
+            ),
+            use_container_width=True,
+            hide_index=True,
+        )
 
         target = summary["overall_target"]
         target_start_date = summary["overall_target_start_date"] or None
@@ -1128,10 +1067,10 @@ def _render_app():
                     f"{best_day_copies:,} copies",
                     str(best_day),
                 )
-                st.caption("Each bar represents a day with recorded sales.")
+                st.caption("Each bar represents a day with recorded sales or submission totals.")
                 for title, field, axis_label, color in (
                     ("Copies distributed by date", "books_sold", "Copies distributed", "#2C805A"),
-                    ("Collection received by date", "revenue", "Collection received (₹)", "#D39A3F"),
+                    ("Laxmi received till date", "revenue", "Collection received (₹)", "#D39A3F"),
                     ("Shastra Daan by date", "shastra_daan", "Shastra Daan (₹)", "#7084B5"),
                 ):
                     st.markdown(f"#### {title}")

@@ -271,16 +271,50 @@ def assess_seva_readiness(available_stock, recent_copies, period_days=30):
 def daily_summary(start_date=None, end_date=None):
     return query_df(
         """
-        SELECT sale_date, SUM(quantity) AS books_sold,
-               SUM(COALESCE(reported_points_total, points * quantity)) AS points,
-               ROUND(SUM(COALESCE(amount_collected, unit_price * quantity)),2) AS revenue,
-               ROUND(SUM(shastra_daan),2) AS shastra_daan
-        FROM sales
-        WHERE (? IS NULL OR sale_date >= ?)
-          AND (? IS NULL OR sale_date <= ?)
-        GROUP BY sale_date ORDER BY sale_date DESC
+        WITH daily_sales AS (
+            SELECT sale_date, SUM(quantity) AS books_sold,
+                   SUM(COALESCE(reported_points_total, points * quantity)) AS points,
+                   ROUND(SUM(COALESCE(amount_collected, unit_price * quantity)),2) AS revenue,
+                   ROUND(SUM(shastra_daan),2) AS sales_shastra_daan
+            FROM sales
+            WHERE (? IS NULL OR sale_date >= ?)
+              AND (? IS NULL OR sale_date <= ?)
+            GROUP BY sale_date
+        ),
+        daily_submissions AS (
+            SELECT sale_date, ROUND(SUM(shastra_daan),2) AS submission_shastra_daan
+            FROM website_submissions
+            WHERE (? IS NULL OR sale_date >= ?)
+              AND (? IS NULL OR sale_date <= ?)
+            GROUP BY sale_date
+        ),
+        activity_dates AS (
+            SELECT sale_date FROM daily_sales
+            UNION
+            SELECT sale_date FROM daily_submissions
+        )
+        SELECT activity_dates.sale_date,
+               COALESCE(daily_sales.books_sold,0) AS books_sold,
+               COALESCE(daily_sales.points,0) AS points,
+               COALESCE(daily_sales.revenue,0) AS revenue,
+               ROUND(COALESCE(daily_sales.sales_shastra_daan,0)
+                     + COALESCE(daily_submissions.submission_shastra_daan,0),2)
+                   AS shastra_daan
+        FROM activity_dates
+        LEFT JOIN daily_sales USING (sale_date)
+        LEFT JOIN daily_submissions USING (sale_date)
+        ORDER BY activity_dates.sale_date DESC
         """,
-        (start_date, start_date, end_date, end_date),
+        (
+            start_date,
+            start_date,
+            end_date,
+            end_date,
+            start_date,
+            start_date,
+            end_date,
+            end_date,
+        ),
     )
 
 

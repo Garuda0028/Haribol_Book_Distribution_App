@@ -479,14 +479,19 @@ class DashboardChartTests(unittest.TestCase):
             main = spec["layer"][1] if "layer" in spec else spec
             expected_mark = "line" if field == "books_sold" else "bar"
             self.assertEqual(main["mark"]["type"], expected_mark)
-            self.assertEqual(main["encoding"]["x"]["title"], "Date")
+            self.assertEqual(main["encoding"]["x"]["title"], None if field == "books_sold" else "Date")
             self.assertEqual(main["encoding"]["x"]["timeUnit"], "yearmonthdate")
             self.assertEqual(main["encoding"]["y"]["field"], field)
-            self.assertEqual(main["encoding"]["y"]["title"], title)
+            self.assertEqual(main["encoding"]["y"]["title"], None if field == "books_sold" else title)
             data = pyarrow.ipc.open_stream(chart.proto.datasets[0].data.data).read_all().to_pandas()
             self.assertEqual(data.iloc[0][field], daily.iloc[0][field])
         self.assertFalse(multiple_days_app.exception)
         multi_chart = multiple_days_app.get("vega_lite_chart")[0]
+        spec = json.loads(multi_chart.proto.spec)
+        self.assertEqual(spec["layer"][0]["mark"]["interpolate"], "linear")
+        self.assertEqual(spec["layer"][1]["mark"]["interpolate"], "linear")
+        self.assertEqual(spec["layer"][2]["mark"]["opacity"], 1)
+        self.assertEqual(spec["layer"][3]["encoding"]["text"]["field"], "books_sold")
         data = pyarrow.ipc.open_stream(multi_chart.proto.datasets[0].data.data).read_all().to_pandas()
         self.assertEqual(data["sale_date"].tolist(), ["2026-11-20", "2026-11-23"])
         self.assertEqual(data["books_sold"].tolist(), [5, 3])

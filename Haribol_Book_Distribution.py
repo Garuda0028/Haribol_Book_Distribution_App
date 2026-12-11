@@ -957,11 +957,13 @@ def _render_app():
             x_axis = alt.X(
                 "sale_date:T",
                 timeUnit="yearmonthdate",
-                title="Date",
+                title="Date" if kind == "bar" else None,
                 axis=alt.Axis(format="%d %b", labelAngle=0, labelOverlap="greedy"),
             )
             y_axis = alt.Y(
-                f"{field}:Q", title=axis_label, axis=alt.Axis(format="~s", tickCount=5)
+                f"{field}:Q",
+                title=axis_label if kind == "bar" else None,
+                axis=alt.Axis(format="~s" if kind == "bar" else ",.0f", tickCount=5),
             )
             tooltip = [
                 alt.Tooltip("sale_date:T", title="Date", timeUnit="yearmonthdate"),
@@ -994,13 +996,13 @@ def _render_app():
                 x1=1, x2=1, y1=1, y2=0,
             )
             layered = alt.layer(
-                base.mark_area(line=False, color=fill, interpolate="monotone"),
-                base.mark_line(color=color, strokeWidth=2.5, interpolate="monotone"),
+                base.mark_area(line=False, color=fill, interpolate="linear"),
+                base.mark_line(color=color, strokeWidth=2.5, interpolate="linear"),
                 base.mark_point(
-                    filled=True, color=color, size=55, stroke="#FFFFFF", strokeWidth=1.5
+                    filled=True, color=color, size=75, opacity=1
                 ),
                 base.transform_filter("datum.show_label").mark_text(
-                    dy=-12, color=PALETTE["forest"], fontWeight=600, fontSize=11
+                    dy=-12, color=PALETTE["ink"], fontWeight=600, fontSize=11
                 ).encode(text=alt.Text(f"{field}:Q", format=",.0f")),
             ).properties(height=height)
             return _style_chart(layered)

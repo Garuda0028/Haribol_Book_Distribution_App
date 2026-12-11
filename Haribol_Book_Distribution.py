@@ -348,350 +348,38 @@ def _render_app():
         unmatched_website_response_totals,
         distribution_report,
     )
+    from html import escape as html_escape
+
     from book_sales.report_image import render_distribution_report_jpeg
+    from book_sales.ui_components import (
+        icon as ui_icon,
+        kpi_card_html,
+        kpi_grid_html,
+        hero_quote_html,
+        leaderboard_html,
+        legend_html,
+        mantra_html,
+        page_header_html,
+        readiness_summary_html,
+        report_table_html,
+        target_card_html,
+    )
+    from book_sales.ui_theme import CHART_COLORS, PALETTE, build_css
 
     st.set_page_config(page_title=APP_NAME, page_icon="📖", layout="wide")
     initialize_database()
     for key in st.session_state.pop("_clear_settings_inputs", []):
         st.session_state.pop(key, None)
 
-    st.markdown(
-        """
-        <style>
-        :root {
-            --green-950: #164B38;
-            --green-900: #205C46;
-            --green-800: #205C46;
-            --green-700: #2c805a;
-            --gold: #D6AD58;
-            --green-100: #edf4ef;
-            --green-50: #f4f8f4;
-            --ink: #24332C;
-            --muted: #7B8580;
-            --off-white: #F7F8F5;
-        }
-        html, body {
-            font-family: "Inter", "Segoe UI", "Helvetica Neue", sans-serif;
-        }
-        .stApp {
-            background: var(--off-white);
-            color: var(--ink);
-        }
-        [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #164B38 0%, #205C46 100%);
-            border-right: 1px solid rgba(255,255,255,.08);
-        }
-        [data-testid="stSidebar"] * { color: #f4f8f4; }
-        [data-testid="stSidebar"] [data-testid="stExpander"] {
-            border: 1px solid rgba(255,255,255,.14);
-            border-radius: 14px;
-            background: rgba(255,255,255,.06);
-        }
-        [data-testid="stSidebar"] [data-testid="stExpander"] summary {
-            background: transparent !important;
-            color: #f4f8f4 !important;
-        }
-        [data-testid="stSidebar"] [data-testid="stExpander"] summary * {
-            color: #f4f8f4 !important;
-        }
-        [data-testid="stSidebar"] [data-testid="stButton"] button {
-            border: 0;
-            border-radius: 10px;
-            background: transparent;
-            text-align: left;
-            font-weight: 600;
-            min-height: 2.65rem;
-            padding: .55rem .75rem;
-        }
-        [data-testid="stSidebar"] [data-testid="stButton"] button:hover {
-            background: rgba(214,173,88,.18);
-            border-color: transparent;
-        }
-        [data-testid="stSidebar"] [data-testid^="stBaseButton-primary"] {
-            background: rgba(214,173,88,.22) !important;
-            border: 1px solid rgba(214,173,88,.65) !important;
-            color: #fff !important;
-            box-shadow: inset 3px 0 0 var(--gold);
-        }
-        .brand-mark {
-            font-size: 2.7rem;
-            line-height: 1;
-            margin: .35rem 0 .75rem;
-        }
-        .brand-name {
-            font-family: "Poppins", "Segoe UI", sans-serif;
-            font-size: 1.2rem;
-            line-height: 1.25;
-            font-weight: 700;
-            letter-spacing: .01em;
-        }
-        .brand-caption {
-            color: #dce7df;
-            font-size: .8rem;
-            margin-top: .45rem;
-            margin-bottom: 1.25rem;
-        }
-        .page-eyebrow {
-            text-transform: uppercase;
-            color: var(--green-700);
-            letter-spacing: .12em;
-            font-size: .72rem;
-            font-weight: 750;
-            margin-bottom: .25rem;
-            overflow-wrap: anywhere;
-        }
-        .page-title {
-            display: block;
-            width: 100%;
-            max-width: none;
-            color: var(--green-950);
-            font-family: "Poppins", "Segoe UI", sans-serif;
-            font-size: clamp(1.75rem, 3.2vw, 2rem);
-            font-weight: 700;
-            letter-spacing: -.025em;
-            line-height: 1.15;
-            margin: 0 0 .45rem;
-            overflow-wrap: anywhere;
-            white-space: normal;
-        }
-        .page-subtitle {
-            display: block;
-            width: 100%;
-            color: var(--green-800);
-            max-width: none;
-            font-size: 1rem;
-            line-height: 1.65;
-            background: #FFFFFF;
-            border: 1px solid #E3EAE4;
-            border-left: 4px solid var(--gold);
-            border-radius: 12px;
-            padding: .85rem 1rem;
-            margin: 0 0 1.5rem;
-            box-shadow: 0 5px 18px rgba(22,75,56,.055);
-            overflow-wrap: anywhere;
-            white-space: normal;
-        }
-        h1, h2, h3, h4, h5, h6 {
-            font-family: "Poppins", "Segoe UI", sans-serif !important;
-            color: var(--green-900) !important;
-        }
-        [data-testid="stMetric"] {
-            background: #FFFFFF;
-            border: 1px solid #E1E8E3;
-            border-top: 3px solid var(--gold);
-            border-radius: 16px;
-            padding: 1rem 1.1rem;
-            box-shadow: 0 8px 24px rgba(22,75,56,.07);
-            min-height: 7.5rem;
-            transition: box-shadow .18s ease, transform .18s ease;
-        }
-        [data-testid="stMetric"]:hover {
-            box-shadow: 0 10px 26px rgba(23,76,54,.11);
-            transform: translateY(-2px);
-        }
-        [data-testid="stMetricLabel"] {
-            color: var(--muted);
-            font-weight: 600;
-            letter-spacing: .01em;
-        }
-        [data-testid="stMetricValue"] {
-            color: var(--green-900);
-            font-family: "Poppins", "Inter", "Segoe UI", sans-serif;
-            font-size: clamp(1.75rem, 2.4vw, 2.05rem);
-        }
-        [data-testid="stMetricDelta"] { font-size: .78rem; }
-        [data-testid="stDataFrame"], [data-testid="stTable"] {
-            border: 1px solid #E1E8E3;
-            border-radius: 14px;
-            overflow: hidden;
-            background: white;
-        }
-        [data-testid^="stBaseButton-primary"] {
-            background: var(--green-800);
-            border-color: var(--green-800);
-            color: white;
-            border-radius: 10px;
-            font-weight: 650;
-            min-height: 2.5rem;
-        }
-        [data-testid^="stBaseButton-primary"]:hover {
-            background: var(--green-900);
-            border-color: var(--green-900);
-        }
-        [data-testid="stExpander"] {
-            border: 1px solid #E1E8E3;
-            border-radius: 14px;
-            background: #FFFFFF;
-            box-shadow: 0 5px 18px rgba(22,75,56,.04);
-        }
-        [data-testid="stDataFrame"] {
-            box-shadow: 0 6px 18px rgba(23,76,54,.04);
-        }
-        [data-testid="stPlotlyChart"], [data-testid="stVegaLiteChart"] {
-            border: 1px solid #E1E8E3;
-            border-radius: 16px;
-            padding: .5rem;
-            background: white;
-            box-shadow: 0 7px 22px rgba(22,75,56,.055);
-        }
-        [data-testid="stMainBlockContainer"] {
-            box-sizing: border-box;
-            width: 100%;
-            max-width: 100%;
-            padding-left: clamp(1rem, 3vw, 3rem);
-            padding-right: clamp(1rem, 3vw, 3rem);
-            padding-top: 2.25rem;
-            padding-bottom: 3rem;
-        }
-        [data-testid="stHorizontalBlock"] {
-            gap: .75rem;
-        }
-        [data-testid="stTextInput"] input,
-        [data-testid="stNumberInput"] input,
-        [data-testid="stDateInput"] input,
-        [data-testid="stSelectbox"] > div,
-        [data-testid="stMultiSelect"] > div {
-            border-radius: 10px !important;
-        }
-        [data-testid="stTextInput"] input,
-        [data-testid="stNumberInput"] input,
-        [data-testid="stDateInput"] input,
-        [data-testid="stSelectbox"] > div,
-        [data-testid="stMultiSelect"] > div,
-        [data-testid="stDateInput"] button {
-            border-color: #D8E2DA !important;
-        }
-        [data-testid="stTextInput"] input:focus,
-        [data-testid="stNumberInput"] input:focus,
-        [data-testid="stDateInput"] input:focus,
-        [data-testid="stSelectbox"] > div:focus-within,
-        [data-testid="stMultiSelect"] > div:focus-within {
-            border-color: var(--gold) !important;
-            box-shadow: 0 0 0 2px rgba(214,173,88,.18) !important;
-        }
-        button:focus-visible,
-        a:focus-visible,
-        input:focus-visible,
-        [role="combobox"]:focus-within {
-            outline: 3px solid var(--gold) !important;
-            outline-offset: 2px;
-        }
-        [data-testid="stTabs"] [role="tablist"] {
-            gap: .35rem;
-            border-bottom: 1px solid #DFE7E1;
-            margin-bottom: .75rem;
-        }
-        [data-testid="stTabs"] [role="tab"] {
-            border-radius: 10px 10px 0 0;
-            color: var(--muted);
-            font-weight: 650;
-            padding: .65rem .9rem;
-        }
-        [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
-            color: var(--green-950);
-            border-bottom: 3px solid var(--gold);
-            background: #FBFCFA;
-        }
-        [data-baseweb="notification"] {
-            border-radius: 12px;
-        }
-        [data-testid="stAlert"] {
-            border-radius: 12px;
-            border: 1px solid rgba(22,75,56,.10);
-            box-shadow: 0 5px 16px rgba(22,75,56,.035);
-        }
-        [data-testid="stImage"] img {
-            border-radius: 12px;
-            box-shadow: 0 8px 24px rgba(22,75,56,.10);
-        }
-        [data-testid="stCaptionContainer"] {
-            color: var(--muted);
-        }
-        [data-testid="stDataFrame"] [role="columnheader"] {
-            background: #F1F5F1;
-            color: var(--green-950);
-            font-weight: 700;
-        }
-        [data-testid="stDataFrame"] [role="row"] {
-            min-height: 38px;
-        }
-        [data-testid="stDownloadButton"] button,
-        [data-testid="stFormSubmitButton"] button,
-        [data-testid="stBaseButton-secondary"] button {
-            border-radius: 10px;
-            min-height: 2.5rem;
-            font-weight: 650;
-        }
-        [data-testid="stProgress"] > div > div {
-            background-color: var(--gold) !important;
-        }
-        [data-testid="stProgress"] > div {
-            background-color: #edf1ed;
-        }
-        @media (prefers-reduced-motion: reduce) {
-            [data-testid="stMetric"] { transition: none; }
-            [data-testid="stMetric"]:hover { transform: none; }
-        }
-        @media (max-width: 700px) {
-            [data-testid="stMainBlockContainer"] {
-                padding-left: .75rem;
-                padding-right: .75rem;
-                padding-top: 1.25rem;
-            }
-            .page-title {
-                font-size: 1.65rem;
-            }
-            .page-subtitle {
-                font-size: .92rem;
-                margin-bottom: 1rem;
-            }
-            [data-testid="stMetric"] {
-                min-height: 6.75rem;
-                padding: .8rem;
-            }
-            [data-testid="stMetricValue"] {
-                font-size: 1.55rem;
-            }
-            [data-testid="stDataFrame"] {
-                overflow-x: auto;
-            }
-            [data-testid="stHorizontalBlock"] {
-                flex-wrap: wrap;
-            }
-            [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="column"] {
-                flex: 1 1 calc(50% - .5rem) !important;
-                min-width: calc(50% - .5rem);
-            }
-        }
-        .welcome-note {
-            color: var(--green-800);
-            background: var(--green-100);
-            border: 1px solid #dce9df;
-            border-left: 4px solid var(--gold);
-            border-radius: 12px;
-            padding: .9rem 1rem;
-            margin: .5rem 0 1.2rem;
-            font-family: "Poppins", "Inter", "Segoe UI", sans-serif;
-            box-shadow: 0 6px 18px rgba(22,75,56,.06);
-        }
-        .mantra-note {
-            text-align: center;
-            line-height: 1.8;
-            font-size: 1.08rem;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    st.markdown(build_css(), unsafe_allow_html=True)
 
     PAGES = {
-        "Overview": ("⌂", "Dashboard"),
-        "Refresh dashboard": ("↻", "Dashboard"),
-        "Sales records": ("▤", "Dashboard"),
-        "Response entry": ("↗", "Dashboard"),
-        "Book catalogue": ("▣", "Manage"),
-        "Devotees & targets": ("♙", "Manage"),
-        "Settings": ("⚙", "Manage"),
+        "Overview": (":material/home:", "Dashboard"),
+        "Sales records": (":material/receipt_long:", "Dashboard"),
+        "Response entry": (":material/edit_note:", "Dashboard"),
+        "Book catalogue": (":material/menu_book:", "Manage"),
+        "Devotees & targets": (":material/groups:", "Manage"),
+        "Settings": (":material/settings:", "Manage"),
     }
 
 
@@ -938,16 +626,14 @@ def _render_app():
                 with st.expander(group, expanded=True):
                     for name in pages:
                         icon = PAGES[name][0]
-                        label = f"{icon}  {name}"
                         if st.button(
-                            label,
+                            name,
                             key=f"navigate_{name}",
+                            icon=icon,
                             use_container_width=True,
                             type="primary" if st.session_state.active_page == name else "secondary",
                         ):
-                            st.session_state.active_page = (
-                                "Overview" if name == "Refresh dashboard" else name
-                            )
+                            st.session_state.active_page = name
                             st.rerun()
             st.divider()
             st.caption(f"PUBLIC DASHBOARD  ·  v{APP_VERSION}")
@@ -969,7 +655,7 @@ def _render_app():
                 "seller": "Devotee",
                 "books_sold": "Copies distributed",
                 "points": "Points earned",
-                "revenue": "Collection received (₹)",
+                "revenue": "Laxmi received (₹)",
                 "shastra_daan": "Shastra Daan (₹)",
                 "latest_sale_date": "Latest distribution",
                 "target_points": "Points target",
@@ -1004,41 +690,67 @@ def _render_app():
 
 
     def _render_overview():
-        _page_heading(
-            "Your impact at a glance",
-            "Book distribution",
+        quote_text = (
             "Actually producing and distributing books is our most important engagement, "
             "all other engagements culminate in this one end — distribution of books. "
-            "(Letter to: Tamala Krsna — Bhaktivedanta Manor 27 July, 1973)",
+        )
+        quote_attribution = "(Letter to: Tamala Krsna — Bhaktivedanta Manor 27 July, 1973)"
+        mantra_lines = (
+            "Hare Krishna Hare Krishna,<br>"
+            "Krishna Krishna Hare Hare,<br>"
+            "Hare Rama, Hare Rama,<br>"
+            "Rama Rama, Hare Hare"
         )
         photo_path = ROOT / "assets" / "Srila_Prabhupada.jpeg"
-        if photo_path.is_file():
-            photo_column, mantra_column = st.columns([1, 2], vertical_alignment="center")
-            with photo_column:
-                st.image(str(photo_path), caption="Srila Prabhupada", use_container_width=True)
-            with mantra_column:
-                st.markdown(
-                    '<div class="welcome-note mantra-note">'
-                    "Hare Krishna Hare Krishna,<br>"
-                    "Krishna Krishna Hare Hare,<br>"
-                    "Hare Rama, Hare Rama,<br>"
-                    "Rama Rama, Hare Hare"
-                    "</div>",
-                    unsafe_allow_html=True,
+        quote_markup = hero_quote_html(
+            APP_NAME.replace("_", " "),
+            "A thoughtful way to track every book shared.",
+            quote_text,
+            quote_attribution,
+        )
+        with st.container(key="hero"):
+            if photo_path.is_file():
+                photo_column, quote_column, mantra_column = st.columns(
+                    [1, 3.4, 1.8], vertical_alignment="center"
                 )
-        else:
-            st.markdown(
-                '<div class="welcome-note mantra-note">'
-                "Hare Krishna Hare Krishna,<br>"
-                "Krishna Krishna Hare Hare,<br>"
-                "Hare Rama, Hare Rama,<br>"
-                "Rama Rama, Hare Hare"
-                "</div>",
+                with photo_column:
+                    st.image(
+                        str(photo_path),
+                        caption="Srila Prabhupada",
+                        use_container_width=True,
+                    )
+            else:
+                quote_column, mantra_column = st.columns(
+                    [3.4, 1.8], vertical_alignment="center"
+                )
+            quote_column.markdown(quote_markup, unsafe_allow_html=True)
+            mantra_column.markdown(mantra_html(mantra_lines), unsafe_allow_html=True)
+
+        with st.container(key="dash_header"):
+            header_column, refresh_column, date_column = st.columns(
+                [3.2, 0.9, 1.4], vertical_alignment="bottom"
+            )
+            with date_column:
+                selected_date = st.date_input(
+                    "Analytics date", value=date.today(), key="overview_date"
+                )
+            with refresh_column:
+                if st.button(
+                    "Refresh",
+                    key="overview_refresh",
+                    icon=":material/refresh:",
+                    use_container_width=True,
+                ):
+                    st.rerun()
+            header_column.markdown(
+                page_header_html(
+                    "Your impact at a glance",
+                    "Book distribution",
+                    f"{selected_date:%A, %d %B %Y}",
+                    "analytics date" if selected_date != date.today() else "today",
+                ),
                 unsafe_allow_html=True,
             )
-        selected_date = st.date_input(
-            "Analytics date", value=date.today(), key="overview_date"
-        )
         summary = dashboard_summary(selected_date.isoformat())
         previous_summary = dashboard_summary(
             (selected_date - timedelta(days=1)).isoformat()
@@ -1061,7 +773,7 @@ def _render_app():
                 f"{summary['points'] - previous_summary['points']:+,.2f} vs prior day",
             ),
             (
-                "Collection received",
+                "Laxmi received",
                 f"₹{summary['revenue']:,.2f}",
                 f"₹{summary['revenue'] - previous_summary['revenue']:+,.2f} vs prior day",
             ),
@@ -1077,12 +789,30 @@ def _render_app():
             ),
             ("Avg. copies per sale", f"{average_copies_per_record:,.1f}", None),
         )
-        for row_start in range(0, len(metrics), 3):
-            metric_row = metrics[row_start:row_start + 3]
-            for column, (label, value, delta) in zip(st.columns(3), metric_row):
-                column.metric(label, value, delta=delta)
+        kpi_styles = (
+            ("book", "green", None),
+            ("star", "gold", None),
+            ("rupee", "copper", None),
+            ("heart", "violet", None),
+            ("users", "blue", "Active on this date"),
+            ("bars", "teal", "Copies per sale record"),
+        )
+        st.markdown(
+            kpi_grid_html(
+                [
+                    kpi_card_html(label, value, icon_name, accent, delta=delta, hint=hint)
+                    for (label, value, delta), (icon_name, accent, hint) in zip(
+                        metrics, kpi_styles
+                    )
+                ]
+            ),
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            f"Daily figures for {selected_date.isoformat()}. Collection and Shastra Daan "
+            "use the amounts reported on each book entry; legacy imports use catalogue prices."
+        )
 
-        st.markdown("#### Seva readiness")
         lists_snapshot = get_lists_snapshot()
         variants = list_book_variants(include_response_totals=True)
         readiness_rows = []
@@ -1136,15 +866,6 @@ def _render_app():
             "Slightly critical": "background-color: #FFE5C2; color: #804000; font-weight: bold",
             "Warning": "background-color: #FFF3B0; color: #665000; font-weight: bold",
         }
-        st.dataframe(
-            readiness_table.style.map(
-                lambda status: readiness_colors.get(status, ""),
-                subset=["Seva readiness"],
-            ),
-            use_container_width=True,
-            hide_index=True,
-        )
-
         target = summary["overall_target"]
         target_start_date = summary["overall_target_start_date"] or None
         target_end_date = summary["overall_target_end_date"] or None
@@ -1154,29 +875,147 @@ def _render_app():
             end_date=target_end_date,
         )
         percentage = min(100.0, accumulated / target * 100) if target > 0 else 0
-        with st.expander("Overall target progress", expanded=True):
-            if target_start_date or target_end_date:
-                st.caption(
+
+        with st.container(key="card_seva"):
+            st.markdown("#### Seva readiness")
+            status_counts = {}
+            for row in readiness_rows:
+                status_counts[row["Seva readiness"]] = (
+                    status_counts.get(row["Seva readiness"], 0) + 1
+                )
+            tiles_markup, lowest_markup = readiness_summary_html(
+                status_counts,
+                [
+                    {
+                        "book": row["Book"],
+                        "language": row["Language"],
+                        "available": row["Available for seva"],
+                        "stock": row["_available_stock"],
+                        "status": row["Seva readiness"],
+                    }
+                    for row in readiness_rows
+                ],
+            )
+            summary_column, table_column = st.columns([1, 2], gap="medium")
+            with summary_column:
+                st.markdown(tiles_markup + lowest_markup, unsafe_allow_html=True)
+            with table_column:
+                st.dataframe(
+                    readiness_table.style.map(
+                        lambda status: readiness_colors.get(status, ""),
+                        subset=["Seva readiness"],
+                    ),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+        with st.container(key="card_target"):
+            st.markdown("#### Overall target progress")
+            if target > 0:
+                period_text = (
                     "Target period: "
                     f"{target_start_date or 'all time'} to {target_end_date or 'selected date'}"
+                    if target_start_date or target_end_date
+                    else None
                 )
-            if target > 0:
-                st.progress(int(percentage), text=f"{accumulated:,.2f} / {target:,.2f} points  ·  {percentage:.1f}%")
+                st.markdown(
+                    target_card_html(
+                        percentage,
+                        f"{accumulated:,.2f}",
+                        f"{target:,.2f}",
+                        period_text,
+                    ),
+                    unsafe_allow_html=True,
+                )
             else:
+                if target_start_date or target_end_date:
+                    st.caption(
+                        "Target period: "
+                        f"{target_start_date or 'all time'} to {target_end_date or 'selected date'}"
+                    )
                 st.info("Set an overall points target in Settings to track progress.")
 
-        st.caption(
-            f"Daily figures for {selected_date.isoformat()}. Collection and Shastra Daan "
-            "use the amounts reported on each book entry; legacy imports use catalogue prices."
-        )
-
-        with st.expander("Distribution trend", expanded=True):
-            trend_period = st.selectbox(
-                "Trend period",
-                ("Last 7 days", "Last 30 days", "Last 90 days", "All time"),
-                index=1,
-                key="overview_trend_period",
+        def _style_chart(chart):
+            return (
+                chart.configure_view(strokeWidth=0)
+                .configure_axis(
+                    gridColor="#EDF1EE",
+                    domainColor="#D9E1DB",
+                    tickColor="#D9E1DB",
+                    labelColor=PALETTE["muted"],
+                    titleColor=PALETTE["muted"],
+                    labelFont="Inter, sans-serif",
+                    titleFont="Inter, sans-serif",
+                    labelFontSize=11,
+                    titleFontSize=11,
+                    titleFontWeight="normal",
+                )
             )
+
+        def _trend_chart(trend_frame, field, axis_label, color, height, kind="bar"):
+            frame = trend_frame.reset_index()
+            x_axis = alt.X(
+                "sale_date:T",
+                timeUnit="yearmonthdate",
+                title="Date",
+                axis=alt.Axis(format="%d %b", labelAngle=0, labelOverlap="greedy"),
+            )
+            y_axis = alt.Y(
+                f"{field}:Q", title=axis_label, axis=alt.Axis(format="~s", tickCount=5)
+            )
+            tooltip = [
+                alt.Tooltip("sale_date:T", title="Date", timeUnit="yearmonthdate"),
+                alt.Tooltip(f"{field}:Q", title=axis_label, format=",.2f"),
+            ]
+            if kind == "bar":
+                chart = (
+                    alt.Chart(frame)
+                    .mark_bar(color=color, cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+                    .encode(x=x_axis, y=y_axis, tooltip=tooltip)
+                    .properties(height=height)
+                )
+                return _style_chart(chart)
+
+            # Area, line and markers; label every point on short ranges, otherwise
+            # only the best day and the latest day to keep the chart readable.
+            values = frame[field].tolist()
+            peak = max(range(len(values)), key=values.__getitem__)
+            frame["show_label"] = [
+                len(values) <= 14 or index in (peak, len(values) - 1)
+                for index in range(len(values))
+            ]
+            base = alt.Chart(frame).encode(x=x_axis, y=y_axis, tooltip=tooltip)
+            fill = alt.Gradient(
+                gradient="linear",
+                stops=[
+                    alt.GradientStop(color="rgba(44,128,90,0.02)", offset=0),
+                    alt.GradientStop(color="rgba(44,128,90,0.30)", offset=1),
+                ],
+                x1=1, x2=1, y1=1, y2=0,
+            )
+            layered = alt.layer(
+                base.mark_area(line=False, color=fill, interpolate="monotone"),
+                base.mark_line(color=color, strokeWidth=2.5, interpolate="monotone"),
+                base.mark_point(
+                    filled=True, color=color, size=55, stroke="#FFFFFF", strokeWidth=1.5
+                ),
+                base.transform_filter("datum.show_label").mark_text(
+                    dy=-12, color=PALETTE["forest"], fontWeight=600, fontSize=11
+                ).encode(text=alt.Text(f"{field}:Q", format=",.0f")),
+            ).properties(height=height)
+            return _style_chart(layered)
+
+        with st.container(key="card_trend"):
+            title_column, period_column = st.columns([3, 1.2], vertical_alignment="center")
+            title_column.markdown("#### Distribution trend")
+            with period_column:
+                trend_period = st.selectbox(
+                    "Trend period",
+                    ("Last 7 days", "Last 30 days", "Last 90 days", "All time"),
+                    index=1,
+                    key="overview_trend_period",
+                    label_visibility="collapsed",
+                )
             period_days = {
                 "Last 7 days": 7,
                 "Last 30 days": 30,
@@ -1197,74 +1036,159 @@ def _render_app():
                 best_day = trend["books_sold"].idxmax()
                 best_day_copies = int(trend["books_sold"].max())
                 average_daily_copies = total_copies / active_days
-                trend_metrics = st.columns(2)
-                trend_metrics[0].metric(
-                    "Avg. copies per active day", f"{average_daily_copies:,.1f}"
-                )
-                trend_metrics[1].metric(
-                    "Best day",
-                    f"{best_day_copies:,} copies",
-                    str(best_day),
-                )
-                st.caption("Each bar represents a day with recorded sales or submission totals.")
-                for title, field, axis_label, color in (
-                    ("Copies distributed by date", "books_sold", "Copies distributed", "#2C805A"),
-                    ("Laxmi received till date", "revenue", "Collection received (₹)", "#D39A3F"),
-                    ("Shastra Daan by date", "shastra_daan", "Shastra Daan (₹)", "#7084B5"),
-                ):
-                    st.markdown(f"#### {title}")
-                    chart = (
-                        alt.Chart(trend.reset_index())
-                        .mark_bar(color=color)
-                        .encode(
-                            x=alt.X(
-                                "sale_date:T",
-                                timeUnit="yearmonthdate",
-                                title="Date",
-                                axis=alt.Axis(format="%d %b %Y", labelAngle=-35),
-                            ),
-                            y=alt.Y(f"{field}:Q", title=axis_label),
-                            tooltip=[
-                                alt.Tooltip("sale_date:T", title="Date", timeUnit="yearmonthdate"),
-                                alt.Tooltip(f"{field}:Q", title=axis_label, format=",.2f"),
-                            ],
+                stats_column, copies_column = st.columns([1, 2.6], gap="medium")
+                with stats_column:
+                    st.markdown(
+                        kpi_card_html(
+                            "Avg. copies per active day",
+                            f"{average_daily_copies:,.1f}",
+                            "trend",
+                            "green",
+                            hint=f"{active_days:,} active day(s) in {trend_period.lower()}",
+                            stat=True,
                         )
-                        .properties(height=240)
+                        + '<div style="height:12px"></div>'
+                        + kpi_card_html(
+                            "Best day",
+                            f"{best_day_copies:,} copies",
+                            "award",
+                            "gold",
+                            hint=str(best_day),
+                            stat=True,
+                        ),
+                        unsafe_allow_html=True,
                     )
-                    st.altair_chart(chart, use_container_width=True)
+                    st.caption("Each point represents a day with recorded sales or submission totals.")
+                with copies_column:
+                    st.markdown("#### Copies distributed by date")
+                    st.markdown(
+                        legend_html("Copies distributed per day", CHART_COLORS["copies"]),
+                        unsafe_allow_html=True,
+                    )
+                    st.altair_chart(
+                        _trend_chart(
+                            trend, "books_sold", "Copies distributed",
+                            CHART_COLORS["copies"], 270, kind="line",
+                        ),
+                        use_container_width=True,
+                    )
 
-        with st.expander("Top 10 most active devotees", expanded=True):
+        if not daily.empty:
+            with st.container(key="dash_pair"):
+                laxmi_column, shastra_column = st.columns(2, gap="medium")
+                for column, key, title, field, axis_label, color_key in (
+                    (laxmi_column, "card_laxmi", "Laxmi received till date", "revenue",
+                     "Laxmi received (₹)", "laxmi"),
+                    (shastra_column, "card_shastra", "Shastra Daan by date", "shastra_daan",
+                     "Shastra Daan (₹)", "shastra"),
+                ):
+                    with column:
+                        with st.container(key=key):
+                            st.markdown(f"#### {title}")
+                            st.markdown(
+                                legend_html(f"{axis_label} per day", CHART_COLORS[color_key]),
+                                unsafe_allow_html=True,
+                            )
+                            st.altair_chart(
+                                _trend_chart(
+                                    trend, field, axis_label, CHART_COLORS[color_key], 250
+                                ),
+                                use_container_width=True,
+                            )
+
+        with st.container(key="card_leaders"):
+            st.markdown("#### Top 10 most active devotees")
             if leaders.empty:
                 st.info("Import response data to see the leaderboard.")
             else:
-                st.dataframe(
-                    _leaderboard_labels(leaders),
-                    use_container_width=True,
-                    hide_index=True,
+                st.markdown(
+                    leaderboard_html(leaders.to_dict("records")), unsafe_allow_html=True
                 )
+                with st.expander("View detailed table"):
+                    st.dataframe(
+                        _leaderboard_labels(leaders),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
 
-        with st.expander("Daily reports", expanded=False):
+        @st.cache_data(show_spinner=False)
+        def _report_image(report_data):
+            return render_distribution_report_jpeg(report_data)
+
+        with st.container(key="card_report"):
             report = distribution_report(selected_date.isoformat())
-            report_jpeg = render_distribution_report_jpeg(report)
             report_period_end = report["period_end_date"] or selected_date.isoformat()
-            st.image(
-                report_jpeg,
-                caption="Daily and overall distribution summary through the selected date.",
-                use_container_width=True,
+            report_title, report_period = st.columns([2, 3], vertical_alignment="center")
+            report_title.markdown("#### Daily reports")
+            report_period.markdown(
+                '<div style="text-align:right"><span class="hbd-period" style="margin:0">'
+                f'{ui_icon("calendar", 14)}Report period: '
+                f"{html_escape(str(report['period_start_date'] or 'all time'))} through "
+                f"{html_escape(str(report_period_end))}</span></div>",
+                unsafe_allow_html=True,
             )
-            st.caption(
-                "Report period: "
-                f"{report['period_start_date'] or 'all time'} through {report_period_end}. "
-                "Daily totals are shown only when the selected date falls inside this period."
+            st.markdown(
+                kpi_grid_html(
+                    [
+                        kpi_card_html("Books today", f"{report['daily_total_copies']:,}",
+                                      "book", "green", hint=selected_date.isoformat(), stat=True),
+                        kpi_card_html("Points today", f"{report['daily_total_points']:,.2f}",
+                                      "star", "gold", hint="Selected date", stat=True),
+                        kpi_card_html("Overall books", f"{report['overall_total_copies']:,}",
+                                      "bars", "teal", hint=f"Through {report_period_end}", stat=True),
+                        kpi_card_html("Overall points", f"{report['overall_total_points']:,.2f}",
+                                      "award", "violet", hint=f"Through {report_period_end}", stat=True),
+                    ],
+                    columns=4,
+                ),
+                unsafe_allow_html=True,
             )
-            st.download_button(
+            st.markdown("##### Category-wise distribution")
+            st.markdown(report_table_html(report), unsafe_allow_html=True)
+            progress_column, daan_column, lakshmi_column = st.columns(
+                [2, 1, 1], gap="medium", vertical_alignment="center"
+            )
+            with progress_column:
+                st.markdown("##### Marathon progress")
+                if report["target_progress_pct"] is None:
+                    st.info("Set an overall points target in Settings to show marathon progress.")
+                else:
+                    st.markdown(
+                        target_card_html(
+                            report["target_progress_pct"],
+                            f"{report['total_book_points']:,.2f}",
+                            f"{report['target_points']:,.2f}",
+                        ),
+                        unsafe_allow_html=True,
+                    )
+            daan_column.markdown(
+                kpi_card_html("Shastra Daan collected",
+                              f"₹{report['shastra_daan_collected']:,.2f}",
+                              "heart", "violet", stat=True),
+                unsafe_allow_html=True,
+            )
+            lakshmi_column.markdown(
+                kpi_card_html("Total Lakshmi collected",
+                              f"₹{report['total_lakshmi_collected']:,.2f}",
+                              "rupee", "copper", stat=True),
+                unsafe_allow_html=True,
+            )
+            report_jpeg = _report_image(report)
+            download_column, _ = st.columns([1, 2])
+            download_column.download_button(
                 "Download report as JPEG",
                 data=report_jpeg,
                 file_name=f"book_distribution_report_{selected_date.isoformat()}.jpg",
                 mime="image/jpeg",
+                icon=":material/download:",
+                use_container_width=True,
+            )
+            st.caption(
+                "Daily totals are shown only when the selected date falls inside this period."
             )
 
-        with st.expander("Book performance for selected date", expanded=True):
+        with st.container(key="card_books"):
+            st.markdown("#### Book performance for selected date")
             books = book_performance(selected_date.isoformat())
             if books.empty:
                 st.info("Book performance will appear when sales are recorded for this date.")
@@ -1276,9 +1200,15 @@ def _render_app():
                         "book_tag": "Book tag",
                         "copies": "Copies distributed",
                         "points": "Points earned",
-                        "revenue": "Collection received (₹)",
+                        "revenue": "Laxmi received (₹)",
                         "shastra_daan": "Shastra Daan (₹)",
                     }
+                )
+                chart_books = books.head(8).copy()
+                languages = chart_books["Language"].fillna("").astype(str).str.strip()
+                chart_books["Book and language"] = chart_books["Book"].astype(str).where(
+                    languages.eq(""),
+                    chart_books["Book"].astype(str) + " (" + languages + ")",
                 )
                 st.dataframe(
                     books.head(8),
@@ -1286,17 +1216,11 @@ def _render_app():
                     hide_index=True,
                     column_config={
                         "Points earned": st.column_config.NumberColumn(format="%.2f"),
-                        "Collection received (₹)": st.column_config.NumberColumn(format="%.2f"),
+                        "Laxmi received (₹)": st.column_config.NumberColumn(format="%.2f"),
                         "Shastra Daan (₹)": st.column_config.NumberColumn(format="%.2f"),
                     },
                 )
-                st.markdown("#### Top books by copies distributed")
-                chart_books = books.head(8).copy()
-                languages = chart_books["Language"].fillna("").astype(str).str.strip()
-                chart_books["Book and language"] = chart_books["Book"].astype(str).where(
-                    languages.eq(""),
-                    chart_books["Book"].astype(str) + " (" + languages + ")",
-                )
+                st.markdown("##### Top books by copies distributed")
                 chart = alt.Chart(chart_books).encode(
                     x=alt.X(
                         "Copies distributed:Q",
@@ -1318,10 +1242,12 @@ def _render_app():
                     ],
                 )
                 st.altair_chart(
-                    (chart.mark_bar(color="#2C805A") + chart.mark_text(
-                        align="left", dx=5
-                    ).encode(text=alt.Text("Copies distributed:Q", format=",.0f")))
-                    .properties(height=max(220, len(chart_books) * 40)),
+                    _style_chart(
+                        (chart.mark_bar(color=CHART_COLORS["copies"], cornerRadiusEnd=4)
+                         + chart.mark_text(align="left", dx=5, color=PALETTE["forest"], fontWeight=600)
+                         .encode(text=alt.Text("Copies distributed:Q", format=",.0f")))
+                        .properties(height=max(220, len(chart_books) * 40))
+                    ),
                     use_container_width=True,
                 )
 

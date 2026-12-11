@@ -63,14 +63,9 @@ Each valid synced book-level response can represent multiple copies of one book.
 - pandas for tabular analytics
 - Python standard library for CSV parsing, hashing, file management and database access; `google-auth` for optional Google Sheets service-account access
 
-Dependencies are installed from PyPI during setup. A local run can work offline after dependencies are installed; the hosted app and Google Sheets sync require internet access. No external CSS or font URLs are used; the UI uses system fonts and Streamlit's built-in styling. The JPEG report uses a bundled image of the [Wikimedia Commons rupee symbol](https://commons.wikimedia.org/wiki/File:Indian_Rupee_symbol.svg), which Commons identifies as public domain.
+Dependencies are installed from PyPI during setup. A local run can work offline after dependencies are installed; the hosted app and Google Sheets sync require internet access. The UI loads the Poppins and Inter web fonts from Google Fonts, so the viewer's browser contacts Google to fetch them; if they cannot be loaded (for example when offline) the interface falls back to system fonts. The JPEG report uses a bundled image of the [Wikimedia Commons rupee symbol](https://commons.wikimedia.org/wiki/File:Indian_Rupee_symbol.svg), which Commons identifies as public domain.
 
-The interface uses a forest-green, warm-gold, and off-white visual theme across the
-sidebar, dashboard, tables, charts, forms, and management pages. It preserves the
-existing application name, tagline, quote, Mahamantra, and portrait while adapting
-cards and navigation for desktop, tablet, and mobile screen widths. These are
-presentation changes only; the underlying calculations, database, integrations,
-configuration, and data fields remain unchanged.
+The interface uses a forest-green, warm-gold, and cream visual theme. The Overview opens with a branded hero banner (the portrait, quote with attribution, and Mahamantra), followed by a header with the analytics date and a Refresh button, six KPI cards, a Seva readiness card (status counts, lowest-availability titles, and the full readiness table), an Overall target progress card (donut and progress bar), and card-based distribution analytics. The sidebar, tables, forms, and management pages share the same styling, and the hero, header, and analytics cards adapt to tablet and mobile widths. These are presentation changes only; the underlying calculations, database, integrations, configuration, and data fields remain unchanged. The design tokens and stylesheet are in `backend/book_sales/ui_theme.py`, and the reusable HTML card components are in `backend/book_sales/ui_components.py`.
 
 ## Setup
 
@@ -209,6 +204,8 @@ Haribol_Book_Distribution/
 │       ├── importer.py        # CSV validation, deduplication and import
 │       ├── analytics.py       # Aggregations, leaderboard and exports
 │       ├── report_image.py    # JPEG distribution report rendering
+│       ├── ui_theme.py        # Design tokens and stylesheet (presentation only)
+│       ├── ui_components.py   # Reusable HTML cards: KPI, readiness, target progress
 │       └── services.py        # Public service facade
 ├── requirements.txt
 ├── README.md
@@ -230,7 +227,7 @@ The app opens with an expandable left-side navigation for the dashboard and mana
 
 - When launched locally, the app binds to `127.0.0.1`; it is not exposed to the local network by default. The Streamlit Community Cloud deployment is served by Streamlit and follows the app's configured sharing/access settings.
 - The local launcher disables Streamlit usage-statistics collection. Hosted deployments are subject to the hosting platform's behavior and settings.
-- The app does not use a separate cloud database or third-party analytics service. Google Sheets sync reads the configured workbook; the UI uses system fonts and inline CSS.
+- The app does not use a separate cloud database or third-party analytics service. Google Sheets sync reads the configured workbook; the UI uses inline CSS and loads the Poppins and Inter fonts from Google Fonts (a request from the viewer's browser to Google).
 - Local database and imported CSV archives are stored in `Haribol_Book_Distribution_Data`. Hosted SQLite data is ephemeral and needs independent backups.
 - Local app use can be offline after dependencies are installed; hosted app access and Google Sheets sync require internet connectivity.
 - Do not expose a local app through port forwarding unless network access is intended.

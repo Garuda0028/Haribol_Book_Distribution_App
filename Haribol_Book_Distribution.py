@@ -359,31 +359,33 @@ def _render_app():
         """
         <style>
         :root {
-            --green-950: #123b2b;
-            --green-900: #174c36;
-            --green-800: #216447;
+            --green-950: #164B38;
+            --green-900: #205C46;
+            --green-800: #205C46;
             --green-700: #2c805a;
-            --green-100: #e8f3ec;
+            --gold: #D6AD58;
+            --green-100: #edf4ef;
             --green-50: #f4f8f4;
-            --ink: #1d3026;
-            --muted: #718077;
+            --ink: #24332C;
+            --muted: #7B8580;
+            --off-white: #F7F8F5;
         }
         html, body {
-            font-family: "Aptos", "Segoe UI", "Helvetica Neue", sans-serif;
+            font-family: "Inter", "Segoe UI", "Helvetica Neue", sans-serif;
         }
         .stApp {
-            background: linear-gradient(145deg, #f5f8f4 0%, #f8faf7 55%, #eff5ef 100%);
+            background: var(--off-white);
             color: var(--ink);
         }
         [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #123b2b 0%, #184a35 100%);
+            background: linear-gradient(180deg, #164B38 0%, #205C46 100%);
             border-right: 1px solid rgba(255,255,255,.08);
         }
         [data-testid="stSidebar"] * { color: #f4f8f4; }
         [data-testid="stSidebar"] [data-testid="stExpander"] {
             border: 1px solid rgba(255,255,255,.14);
-            border-radius: 12px;
-            background: rgba(255,255,255,.055);
+            border-radius: 14px;
+            background: rgba(255,255,255,.06);
         }
         [data-testid="stSidebar"] [data-testid="stExpander"] summary {
             background: transparent !important;
@@ -394,29 +396,37 @@ def _render_app():
         }
         [data-testid="stSidebar"] [data-testid="stButton"] button {
             border: 0;
-            border-radius: 9px;
+            border-radius: 10px;
             background: transparent;
             text-align: left;
             font-weight: 600;
+            min-height: 2.65rem;
+            padding: .55rem .75rem;
         }
         [data-testid="stSidebar"] [data-testid="stButton"] button:hover {
-            background: rgba(255,255,255,.13);
+            background: rgba(214,173,88,.18);
             border-color: transparent;
+        }
+        [data-testid="stSidebar"] [data-testid^="stBaseButton-primary"] {
+            background: rgba(214,173,88,.22) !important;
+            border: 1px solid rgba(214,173,88,.65) !important;
+            color: #fff !important;
+            box-shadow: inset 3px 0 0 var(--gold);
         }
         .brand-mark {
             font-size: 2.7rem;
             line-height: 1;
-            margin: .25rem 0 .7rem;
+            margin: .35rem 0 .75rem;
         }
         .brand-name {
-            font-family: Georgia, "Palatino Linotype", serif;
+            font-family: "Poppins", "Segoe UI", sans-serif;
             font-size: 1.2rem;
             line-height: 1.25;
             font-weight: 700;
             letter-spacing: .01em;
         }
         .brand-caption {
-            color: #c5dece;
+            color: #dce7df;
             font-size: .8rem;
             margin-top: .45rem;
             margin-bottom: 1.25rem;
@@ -435,8 +445,8 @@ def _render_app():
             width: 100%;
             max-width: none;
             color: var(--green-950);
-            font-family: Georgia, "Palatino Linotype", serif;
-            font-size: clamp(2.1rem, 3.5vw, 2.8rem);
+            font-family: "Poppins", "Segoe UI", sans-serif;
+            font-size: clamp(1.75rem, 3.2vw, 2rem);
             font-weight: 700;
             letter-spacing: -.025em;
             line-height: 1.15;
@@ -451,23 +461,28 @@ def _render_app():
             max-width: none;
             font-size: 1rem;
             line-height: 1.65;
-            background: linear-gradient(105deg, rgba(232,243,236,.95), rgba(255,255,255,.8));
-            border-left: 3px solid var(--green-700);
-            border-radius: 0 12px 12px 0;
-            padding: .75rem 1rem;
+            background: #FFFFFF;
+            border: 1px solid #E3EAE4;
+            border-left: 4px solid var(--gold);
+            border-radius: 12px;
+            padding: .85rem 1rem;
             margin: 0 0 1.5rem;
+            box-shadow: 0 5px 18px rgba(22,75,56,.055);
             overflow-wrap: anywhere;
             white-space: normal;
         }
-        h2, h3 { color: var(--green-900) !important; }
+        h1, h2, h3, h4, h5, h6 {
+            font-family: "Poppins", "Segoe UI", sans-serif !important;
+            color: var(--green-900) !important;
+        }
         [data-testid="stMetric"] {
-            background: linear-gradient(155deg, #ffffff 0%, #f8fbf8 100%);
-            border: 1px solid #dce8de;
-            border-top: 3px solid #65a17d;
-            border-radius: 14px;
-            padding: .95rem 1.05rem;
-            box-shadow: 0 7px 22px rgba(23,76,54,.065);
-            min-height: 7.25rem;
+            background: #FFFFFF;
+            border: 1px solid #E1E8E3;
+            border-top: 3px solid var(--gold);
+            border-radius: 16px;
+            padding: 1rem 1.1rem;
+            box-shadow: 0 8px 24px rgba(22,75,56,.07);
+            min-height: 7.5rem;
             transition: box-shadow .18s ease, transform .18s ease;
         }
         [data-testid="stMetric"]:hover {
@@ -477,15 +492,17 @@ def _render_app():
         [data-testid="stMetricLabel"] {
             color: var(--muted);
             font-weight: 600;
+            letter-spacing: .01em;
         }
         [data-testid="stMetricValue"] {
             color: var(--green-900);
-            font-family: Georgia, "Palatino Linotype", serif;
+            font-family: "Poppins", "Inter", "Segoe UI", sans-serif;
+            font-size: clamp(1.75rem, 2.4vw, 2.05rem);
         }
         [data-testid="stMetricDelta"] { font-size: .78rem; }
         [data-testid="stDataFrame"], [data-testid="stTable"] {
-            border: 1px solid #e1eae2;
-            border-radius: 12px;
+            border: 1px solid #E1E8E3;
+            border-radius: 14px;
             overflow: hidden;
             background: white;
         }
@@ -493,26 +510,29 @@ def _render_app():
             background: var(--green-800);
             border-color: var(--green-800);
             color: white;
-            border-radius: 9px;
+            border-radius: 10px;
             font-weight: 650;
+            min-height: 2.5rem;
         }
         [data-testid^="stBaseButton-primary"]:hover {
             background: var(--green-900);
             border-color: var(--green-900);
         }
         [data-testid="stExpander"] {
-            border: 1px solid #e1eae2;
-            border-radius: 12px;
-            background: rgba(255,255,255,.8);
+            border: 1px solid #E1E8E3;
+            border-radius: 14px;
+            background: #FFFFFF;
+            box-shadow: 0 5px 18px rgba(22,75,56,.04);
         }
         [data-testid="stDataFrame"] {
             box-shadow: 0 6px 18px rgba(23,76,54,.04);
         }
         [data-testid="stPlotlyChart"], [data-testid="stVegaLiteChart"] {
-            border: 1px solid #e1eae2;
-            border-radius: 14px;
-            padding: .35rem;
+            border: 1px solid #E1E8E3;
+            border-radius: 16px;
+            padding: .5rem;
             background: white;
+            box-shadow: 0 7px 22px rgba(22,75,56,.055);
         }
         [data-testid="stMainBlockContainer"] {
             box-sizing: border-box;
@@ -520,22 +540,139 @@ def _render_app():
             max-width: 100%;
             padding-left: clamp(1rem, 3vw, 3rem);
             padding-right: clamp(1rem, 3vw, 3rem);
-            padding-top: 4rem;
+            padding-top: 2.25rem;
             padding-bottom: 3rem;
+        }
+        [data-testid="stHorizontalBlock"] {
+            gap: .75rem;
+        }
+        [data-testid="stTextInput"] input,
+        [data-testid="stNumberInput"] input,
+        [data-testid="stDateInput"] input,
+        [data-testid="stSelectbox"] > div,
+        [data-testid="stMultiSelect"] > div {
+            border-radius: 10px !important;
+        }
+        [data-testid="stTextInput"] input,
+        [data-testid="stNumberInput"] input,
+        [data-testid="stDateInput"] input,
+        [data-testid="stSelectbox"] > div,
+        [data-testid="stMultiSelect"] > div,
+        [data-testid="stDateInput"] button {
+            border-color: #D8E2DA !important;
+        }
+        [data-testid="stTextInput"] input:focus,
+        [data-testid="stNumberInput"] input:focus,
+        [data-testid="stDateInput"] input:focus,
+        [data-testid="stSelectbox"] > div:focus-within,
+        [data-testid="stMultiSelect"] > div:focus-within {
+            border-color: var(--gold) !important;
+            box-shadow: 0 0 0 2px rgba(214,173,88,.18) !important;
+        }
+        button:focus-visible,
+        a:focus-visible,
+        input:focus-visible,
+        [role="combobox"]:focus-within {
+            outline: 3px solid var(--gold) !important;
+            outline-offset: 2px;
+        }
+        [data-testid="stTabs"] [role="tablist"] {
+            gap: .35rem;
+            border-bottom: 1px solid #DFE7E1;
+            margin-bottom: .75rem;
+        }
+        [data-testid="stTabs"] [role="tab"] {
+            border-radius: 10px 10px 0 0;
+            color: var(--muted);
+            font-weight: 650;
+            padding: .65rem .9rem;
+        }
+        [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+            color: var(--green-950);
+            border-bottom: 3px solid var(--gold);
+            background: #FBFCFA;
+        }
+        [data-baseweb="notification"] {
+            border-radius: 12px;
+        }
+        [data-testid="stAlert"] {
+            border-radius: 12px;
+            border: 1px solid rgba(22,75,56,.10);
+            box-shadow: 0 5px 16px rgba(22,75,56,.035);
+        }
+        [data-testid="stImage"] img {
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(22,75,56,.10);
+        }
+        [data-testid="stCaptionContainer"] {
+            color: var(--muted);
+        }
+        [data-testid="stDataFrame"] [role="columnheader"] {
+            background: #F1F5F1;
+            color: var(--green-950);
+            font-weight: 700;
+        }
+        [data-testid="stDataFrame"] [role="row"] {
+            min-height: 38px;
+        }
+        [data-testid="stDownloadButton"] button,
+        [data-testid="stFormSubmitButton"] button,
+        [data-testid="stBaseButton-secondary"] button {
+            border-radius: 10px;
+            min-height: 2.5rem;
+            font-weight: 650;
+        }
+        [data-testid="stProgress"] > div > div {
+            background-color: var(--gold) !important;
+        }
+        [data-testid="stProgress"] > div {
+            background-color: #edf1ed;
         }
         @media (prefers-reduced-motion: reduce) {
             [data-testid="stMetric"] { transition: none; }
             [data-testid="stMetric"]:hover { transform: none; }
         }
+        @media (max-width: 700px) {
+            [data-testid="stMainBlockContainer"] {
+                padding-left: .75rem;
+                padding-right: .75rem;
+                padding-top: 1.25rem;
+            }
+            .page-title {
+                font-size: 1.65rem;
+            }
+            .page-subtitle {
+                font-size: .92rem;
+                margin-bottom: 1rem;
+            }
+            [data-testid="stMetric"] {
+                min-height: 6.75rem;
+                padding: .8rem;
+            }
+            [data-testid="stMetricValue"] {
+                font-size: 1.55rem;
+            }
+            [data-testid="stDataFrame"] {
+                overflow-x: auto;
+            }
+            [data-testid="stHorizontalBlock"] {
+                flex-wrap: wrap;
+            }
+            [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="column"] {
+                flex: 1 1 calc(50% - .5rem) !important;
+                min-width: calc(50% - .5rem);
+            }
+        }
         .welcome-note {
             color: var(--green-800);
             background: var(--green-100);
-            border-left: 4px solid var(--green-700);
-            border-radius: 0 10px 10px 0;
-            padding: .8rem 1rem;
+            border: 1px solid #dce9df;
+            border-left: 4px solid var(--gold);
+            border-radius: 12px;
+            padding: .9rem 1rem;
             margin: .5rem 0 1.2rem;
-            font-family: Georgia, "Palatino Linotype", serif;
-            box-shadow: 0 5px 16px rgba(23,76,54,.06);
+            font-family: "Poppins", "Inter", "Segoe UI", sans-serif;
+            box-shadow: 0 6px 18px rgba(22,75,56,.06);
         }
         .mantra-note {
             text-align: center;
@@ -872,7 +1009,7 @@ def _render_app():
             "Book distribution",
             "Actually producing and distributing books is our most important engagement, "
             "all other engagements culminate in this one end — distribution of books. "
-            "(Letter to: Tamala Krsna  —  Bhaktivedanta Manor 27 July, 1973)",
+            "(Letter to: Tamala Krsna — Bhaktivedanta Manor 27 July, 1973)",
         )
         photo_path = ROOT / "assets" / "Srila_Prabhupada.jpeg"
         if photo_path.is_file():
@@ -940,8 +1077,10 @@ def _render_app():
             ),
             ("Avg. copies per sale", f"{average_copies_per_record:,.1f}", None),
         )
-        for column, (label, value, delta) in zip(st.columns(len(metrics)), metrics):
-            column.metric(label, value, delta=delta)
+        for row_start in range(0, len(metrics), 3):
+            metric_row = metrics[row_start:row_start + 3]
+            for column, (label, value, delta) in zip(st.columns(3), metric_row):
+                column.metric(label, value, delta=delta)
 
         st.markdown("#### Seva readiness")
         lists_snapshot = get_lists_snapshot()
@@ -1085,6 +1224,10 @@ def _render_app():
                                 axis=alt.Axis(format="%d %b %Y", labelAngle=-35),
                             ),
                             y=alt.Y(f"{field}:Q", title=axis_label),
+                            tooltip=[
+                                alt.Tooltip("sale_date:T", title="Date", timeUnit="yearmonthdate"),
+                                alt.Tooltip(f"{field}:Q", title=axis_label, format=",.2f"),
+                            ],
                         )
                         .properties(height=240)
                     )
@@ -1169,6 +1312,10 @@ def _render_app():
                         sort="-x",
                         axis=alt.Axis(labelLimit=320),
                     ),
+                    tooltip=[
+                        alt.Tooltip("Book and language:N", title="Book"),
+                        alt.Tooltip("Copies distributed:Q", title="Copies", format=",.0f"),
+                    ],
                 )
                 st.altair_chart(
                     (chart.mark_bar(color="#2C805A") + chart.mark_text(

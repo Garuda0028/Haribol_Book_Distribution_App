@@ -65,6 +65,13 @@ Each valid synced book-level response can represent multiple copies of one book.
 
 Dependencies are installed from PyPI during setup. A local run can work offline after dependencies are installed; the hosted app and Google Sheets sync require internet access. No external CSS or font URLs are used; the UI uses system fonts and Streamlit's built-in styling. The JPEG report uses a bundled image of the [Wikimedia Commons rupee symbol](https://commons.wikimedia.org/wiki/File:Indian_Rupee_symbol.svg), which Commons identifies as public domain.
 
+The interface uses a forest-green, warm-gold, and off-white visual theme across the
+sidebar, dashboard, tables, charts, forms, and management pages. It preserves the
+existing application name, tagline, quote, Mahamantra, and portrait while adapting
+cards and navigation for desktop, tablet, and mobile screen widths. These are
+presentation changes only; the underlying calculations, database, integrations,
+configuration, and data fields remain unchanged.
+
 ## Setup
 
 Install Python 3.11 or newer from https://www.python.org/downloads/.

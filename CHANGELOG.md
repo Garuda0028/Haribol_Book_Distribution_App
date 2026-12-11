@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Modernize the Streamlit UI with a forest-green, warm-gold, and off-white design system across the dashboard and management pages
+- Improve responsive sidebar navigation, KPI cards, forms, tables, chart tooltips, focus states, and mobile layouts
+- Preserve the existing application branding, photograph, exact quote, Mahamantra, calculations, integrations, and data behavior
 - Add a color-coded seva-readiness table ordered by lowest availability, using Lists Available Stock and recent distribution rates
 - Remove spreadsheet-synced response and submission rows that are no longer present in their source tabs
 - Hide internal sales row IDs and preserve submitted order for book lines

@@ -2,13 +2,20 @@
 
 ## [Unreleased]
 
-- Modernize the Streamlit UI with a forest-green, warm-gold, and off-white design system across the dashboard and management pages
-- Improve responsive sidebar navigation, KPI cards, forms, tables, chart tooltips, focus states, and mobile layouts
-- Preserve the existing application branding, photograph, exact quote, Mahamantra, calculations, integrations, and data behavior
+## [1.13.0] - 2026-12-11
+
+- Redesign the dashboard with a branded hero banner, KPI card grid, Seva readiness summary, target-progress donut, and card-based analytics
+- Show Copies distributed by date as a shaded area chart with straight green lines and labeled solid markers, restyle the remaining charts, and rename Collection received to Laxmi received
+- Replace the Top 10 devotees table with a ranked leaderboard with target-progress bars, and rebuild Daily reports as an analytics card (KPIs, category table with share of overall, marathon progress, Shastra Daan and Lakshmi totals)
+- Restyle the downloadable daily report JPEG with the dashboard's forest-green and gold theme, and cache its rendering to speed up reruns
+- Remove the redundant sidebar refresh and report-image preview while retaining dashboard refresh and JPEG download
+- Centralize the forest-green, warm-gold, and cream design tokens and reusable presentation components; load Poppins and Inter web fonts from Google Fonts
+- Restyle the sidebar with icons, gold group labels, and a clear active-page indicator; adapt the hero, header, and analytics cards to tablet and mobile widths
+- Preserve the application name, tagline, portrait, exact quote and attribution, Mahamantra, calculations, integrations, and data behavior
 - Add a color-coded seva-readiness table ordered by lowest availability, using Lists Available Stock and recent distribution rates
 - Remove spreadsheet-synced response and submission rows that are no longer present in their source tabs
 - Hide internal sales row IDs and preserve submitted order for book lines
-- Make dashboard charts larger, labeled, and stationary, using bars for daily values; include synced submission Shastra Daan totals
+- Make dashboard charts larger, labeled, and stationary, using bars for daily Laxmi and Shastra Daan values; include synced submission Shastra Daan totals
 
 ## [1.12.0] - 2026-11-24
 

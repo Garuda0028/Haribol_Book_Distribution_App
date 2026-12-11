@@ -29,6 +29,19 @@ from book_sales.settings import (
 )
 
 
+def _empty_report():
+    categories = ("Small Books", "Medium Books", "Big Books", "Maha Big Books")
+    rows = [{"category": name, "copies": 0, "points": 0.0} for name in categories]
+    return {
+        "date": "2026-11-23", "daily": rows, "overall": rows,
+        "daily_total_copies": 0, "daily_total_points": 0.0,
+        "overall_total_copies": 0, "overall_total_points": 0.0,
+        "target_points": 0.0, "total_book_points": 0.0, "target_progress_pct": None,
+        "period_start_date": "", "period_end_date": "",
+        "shastra_daan_collected": 0.0, "total_lakshmi_collected": 0.0,
+    }
+
+
 class AnalyticsTests(unittest.TestCase):
     def setUp(self):
         self.connection = sqlite3.connect(":memory:")
@@ -419,13 +432,25 @@ class DashboardChartTests(unittest.TestCase):
             patch("book_sales.services.book_performance", return_value=books),
             patch(
                 "book_sales.services.distribution_report",
-                return_value={"period_start_date": "", "period_end_date": ""},
+                return_value=_empty_report(),
             ),
             patch("book_sales.report_image.render_distribution_report_jpeg", return_value=image),
         ):
             app = AppTest.from_file(
                 str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
             ).run()
+            self.assertNotIn("Refresh dashboard", [button.label for button in app.button])
+            self.assertIn("Refresh", [button.label for button in app.button])
+            self.assertNotIn(
+                "Preview shareable report image",
+                [expander.label for expander in app.expander],
+            )
+            self.assertEqual(
+                [button.label for button in app.get("download_button")],
+                ["Download report as JPEG"],
+            )
+            app.button(key="overview_refresh").click().run()
+            self.assertFalse(app.exception)
             daily_summary.return_value = multiple_days
             multiple_days_app = AppTest.from_file(
                 str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
@@ -438,7 +463,7 @@ class DashboardChartTests(unittest.TestCase):
             "#### Copies distributed by date",
             "#### Laxmi received till date",
             "#### Shastra Daan by date",
-            "#### Top books by copies distributed",
+            "##### Top books by copies distributed",
         ):
             self.assertIn(heading, headings)
         charts = app.get("vega_lite_chart")
@@ -446,19 +471,27 @@ class DashboardChartTests(unittest.TestCase):
         for chart, field, title in zip(
             charts[:3],
             ("books_sold", "revenue", "shastra_daan"),
-            ("Copies distributed", "Collection received (₹)", "Shastra Daan (₹)"),
+            ("Copies distributed", "Laxmi received (₹)", "Shastra Daan (₹)"),
         ):
             spec = json.loads(chart.proto.spec)
             self.assertNotIn("params", spec)
-            self.assertEqual(spec["mark"]["type"], "bar")
-            self.assertEqual(spec["encoding"]["x"]["title"], "Date")
-            self.assertEqual(spec["encoding"]["x"]["timeUnit"], "yearmonthdate")
-            self.assertEqual(spec["encoding"]["y"]["field"], field)
-            self.assertEqual(spec["encoding"]["y"]["title"], title)
+            # Copies are an area/line/point layer; Laxmi and Shastra Daan are bars.
+            main = spec["layer"][1] if "layer" in spec else spec
+            expected_mark = "line" if field == "books_sold" else "bar"
+            self.assertEqual(main["mark"]["type"], expected_mark)
+            self.assertEqual(main["encoding"]["x"]["title"], None if field == "books_sold" else "Date")
+            self.assertEqual(main["encoding"]["x"]["timeUnit"], "yearmonthdate")
+            self.assertEqual(main["encoding"]["y"]["field"], field)
+            self.assertEqual(main["encoding"]["y"]["title"], None if field == "books_sold" else title)
             data = pyarrow.ipc.open_stream(chart.proto.datasets[0].data.data).read_all().to_pandas()
             self.assertEqual(data.iloc[0][field], daily.iloc[0][field])
         self.assertFalse(multiple_days_app.exception)
         multi_chart = multiple_days_app.get("vega_lite_chart")[0]
+        spec = json.loads(multi_chart.proto.spec)
+        self.assertEqual(spec["layer"][0]["mark"]["interpolate"], "linear")
+        self.assertEqual(spec["layer"][1]["mark"]["interpolate"], "linear")
+        self.assertEqual(spec["layer"][2]["mark"]["opacity"], 1)
+        self.assertEqual(spec["layer"][3]["encoding"]["text"]["field"], "books_sold")
         data = pyarrow.ipc.open_stream(multi_chart.proto.datasets[0].data.data).read_all().to_pandas()
         self.assertEqual(data["sale_date"].tolist(), ["2026-11-20", "2026-11-23"])
         self.assertEqual(data["books_sold"].tolist(), [5, 3])
@@ -568,7 +601,7 @@ class DashboardChartTests(unittest.TestCase):
             patch("book_sales.services.book_performance", return_value=pd.DataFrame()),
             patch(
                 "book_sales.services.distribution_report",
-                return_value={"period_start_date": "", "period_end_date": ""},
+                return_value=_empty_report(),
             ),
             patch(
                 "book_sales.report_image.render_distribution_report_jpeg",

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Include daily and overall analytics, category shares, marathon progress, and contribution totals in the downloadable daily report JPEG.
+
 ## [1.13.0] - 2026-12-11
 
 - Redesign the dashboard with a branded hero banner, KPI card grid, Seva readiness summary, target-progress donut, and card-based analytics

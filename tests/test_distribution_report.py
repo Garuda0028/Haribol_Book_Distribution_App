@@ -148,6 +148,39 @@ class DistributionReportTests(unittest.TestCase):
             self.assertEqual(image.width, 1080)
             self.assertGreater(image.height, 900)
 
+    def test_jpeg_includes_dashboard_analytics_and_report_period(self):
+        report = distribution_report("2026-05-03")
+        with patch(
+            "book_sales.report_image._draw_text", wraps=report_image._draw_text
+        ) as draw_text:
+            render_distribution_report_jpeg(report)
+
+        text = [str(call.args[2]) for call in draw_text.call_args_list]
+        for expected in (
+            "Report period: 2026-05-02 through 2026-05-03",
+            "BOOKS TODAY", "POINTS TODAY", "OVERALL BOOKS", "OVERALL POINTS",
+            "Category-wise distribution", "Other", "40%", "20%",
+            "Marathon progress", "90.0%", "9.00", "10.00",
+            "Shastra Daan collected", "7.00", "Total Lakshmi collected", "4.00",
+        ):
+            self.assertIn(expected, text)
+
+    def test_jpeg_shows_unconfigured_target_without_inventing_progress(self):
+        report = distribution_report("2026-05-03")
+        report.update(target_points=0, target_progress_pct=None)
+        with patch(
+            "book_sales.report_image._draw_text", wraps=report_image._draw_text
+        ) as draw_text:
+            render_distribution_report_jpeg(report)
+
+        text = [str(call.args[2]) for call in draw_text.call_args_list]
+        self.assertIn("N/A", text)
+        self.assertIn(
+            "Set an overall points target in Settings to show marathon progress.",
+            text,
+        )
+        self.assertNotIn("0.0%", text)
+
     def test_currency_rows_render_rupee_symbol_without_system_glyph(self):
         report = distribution_report("2026-05-03")
         with (

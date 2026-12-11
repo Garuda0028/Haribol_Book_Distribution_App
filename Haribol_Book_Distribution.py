@@ -1114,7 +1114,7 @@ def _render_app():
                     )
 
         @st.cache_data(show_spinner=False)
-        def _report_image(report_data):
+        def _report_analytics_image(report_data):
             return render_distribution_report_jpeg(report_data)
 
         with st.container(key="card_report"):
@@ -1175,7 +1175,7 @@ def _render_app():
                               "rupee", "copper", stat=True),
                 unsafe_allow_html=True,
             )
-            report_jpeg = _report_image(report)
+            report_jpeg = _report_analytics_image(report)
             download_column, _ = st.columns([1, 2])
             download_column.download_button(
                 "Download report as JPEG",

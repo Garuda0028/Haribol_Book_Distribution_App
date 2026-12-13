@@ -692,7 +692,7 @@ def _render_app():
     def _render_overview():
         quote_text = (
             "Actually producing and distributing books is our most important engagement, "
-            "all other engagements culminate in this one end — distribution of books. "
+            "all other engagements culminate in this one end — distribution of books.”"
         )
         quote_attribution = "(Letter to: Tamala Krsna — Bhaktivedanta Manor 27 July, 1973)"
         mantra_lines = (

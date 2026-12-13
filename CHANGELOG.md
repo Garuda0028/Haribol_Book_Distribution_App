@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Close the quotation on the Overview page.
 - Include daily and overall analytics, category shares, marathon progress, and contribution totals in the downloadable daily report JPEG.
 
 ## [1.13.0] - 2026-12-11

@@ -18,6 +18,7 @@ class UIBrandingTests(unittest.TestCase):
             "Actually producing and distributing books is our most important engagement, ",
             source,
         )
+        self.assertIn("distribution of books.”", source)
         self.assertIn(
             "(Letter to: Tamala Krsna — Bhaktivedanta Manor 27 July, 1973)",
             source,
